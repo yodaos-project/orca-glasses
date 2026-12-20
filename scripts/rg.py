@@ -114,7 +114,9 @@ class Device:
             self.adb("shell", "input", "keyevent", str(key))
             time.sleep(.45)
 
-        for key in [20, 20, 20, 20, 19, 66]:
+        # Phase 2 hosts expose list refresh as the second Bot action.
+        refresh = [66, 20, 66] if "-menu-" in trace[-1] else [66]
+        for key in [20, 20, 20, 20, 19, *refresh]:
             press(key)
         time.sleep(1)
         refreshed = self.events()

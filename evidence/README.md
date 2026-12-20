@@ -1,4 +1,6 @@
-# RG hardware test report
+# RG hardware test report · 0.1.0
+
+This report and its checksums describe the original pairing and bot list build. The [0.2.0 report](phase2/README.md) covers conversation history and reviewed voice replies with synthetic data.
 
 On 21 December 2026, Rokid Glasses and Orca Desktop 1.4.313 both reported **eight bots**. The HUD showed **Needs You 0**. The glasses ran an AIUI debug page over USB. The test covered a real Mobile pairing and list retrieval using a QR image generated in memory. The camera permission check failed before optical scanning could begin.
 

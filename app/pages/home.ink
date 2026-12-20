@@ -7,11 +7,11 @@ export default createPage()
   <view class="hud">
     <view class="line head">
       <view class="brand"><view class="signal"></view><text class="key">Orca</text></view>
-      <text class="meta">{{label}}</text>
+      <text class="meta label">{{label}}</text>
     </view>
     <view class="body" ink:if="{{showingList}}">
       <view class="line summary">
-        <text class="key">{{title}}</text>
+        <text class="key clip">{{title}}</text>
         <text class="meta">{{subtitle}}</text>
       </view>
       <view ink:for="{{rows}}" ink:key="number" class="line bot {{item.focus}}">
@@ -20,7 +20,17 @@ export default createPage()
         <text class="tag">{{item.tag}}</text>
       </view>
     </view>
-    <view ink:if="{{!showingList}}" class="body center">
+    <view ink:if="{{showingText}}" class="body">
+      <text class="key clip subject">{{title}}</text>
+      <view class="line details">
+        <text class="meta">{{subtitle}}</text>
+        <text class="meta">{{tip}}</text>
+      </view>
+      <view ink:for="{{lines}}" ink:key="number" class="copy">
+        <text class="words">{{item.text}}</text>
+      </view>
+    </view>
+    <view ink:if="{{!showingList && !showingText}}" class="body center">
       <view class="target">
         <view class="tl"></view><view class="tr"></view>
         <view class="bl"></view><view class="br"></view>
@@ -56,6 +66,13 @@ export default createPage()
 .beam { position:absolute; left:8px; top:31px; height:2px; width:56px; background-color:#00a800; }
 .title { font-size:26px; line-height:36px; color:#00ff00; font-weight:500; }
 .desc { font-size:19px; line-height:28px; color:#00e000; }
+.clip, .label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.label { max-width:330px; }
+.clip { max-width:430px; }
+.subject { margin-top:8px; }
+.details { height:40px; border-bottom:1px solid #005500; margin-bottom:7px; }
+.copy { height:30px; }
+.words { font-size:20px; line-height:29px; color:#00ff00; white-space:pre; }
 .summary { height:48px; }
 .bot { height:46px; border-left:3px solid #000000; padding:0 8px; gap:10px; }
 .num { width:32px; font-family:monospace; }

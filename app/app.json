@@ -1,7 +1,18 @@
 {
   "name": "Orca Glasses",
-  "description": "扫码连接 Orca，查看 Bot 和待处理数量",
-  "pages": ["pages/home"],
-  "permissions": ["CAMERA", "INTERNET"],
-  "window": { "navigationBarTitleText": "Orca Glasses", "viewport": { "width": "device-width" } }
+  "description": "浏览 Bot 对话，语音转文字，确认后发送",
+  "pages": [
+    "pages/home"
+  ],
+  "permissions": [
+    "CAMERA",
+    "INTERNET",
+    "RECORD_AUDIO"
+  ],
+  "window": {
+    "navigationBarTitleText": "Orca Glasses",
+    "viewport": {
+      "width": "device-width"
+    }
+  }
 }

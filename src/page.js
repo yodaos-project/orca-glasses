@@ -1,6 +1,8 @@
+import { createReader, listRows } from './reader.js'
 import { connect } from './client.js'
 
 const messages = {
+  uncertain: ['发送结果未知', '请先核对桌面记录，勿重复发送'],
   offer: ['二维码不适用', '请选择 Mobile 本地直连配对码'],
   camera: ['无法拍摄', '检查相机授权或稍后再试'],
   denied: ['相机未授权', '请使用已获相机权限的应用包'],
@@ -30,7 +32,7 @@ const guide = {
   label: '未连接', title: '扫描 Mobile 配对码',
   subtitle: '在 Orca 设置中选择本地直连',
   tip: '请只扫描你信任的主机',
-  action: '轻点扫码', back: '双击退出', rows: [], showingList: false
+  action: '轻点扫码', back: '双击退出', rows: [], lines: [], showingList: false, showingText: false
 }
 
 function stop(stream) {
@@ -48,11 +50,14 @@ export function createPage() {
       this.mode = 'idle'
     },
     onShow() {
+      if (this.visible) return
       this.visible = true
       this.setData({ ...guide })
     },
     release() {
       this.generation++
+      this.reader?.close()
+      this.reader = null
       if (this.alarm != null) clearTimeout(this.alarm)
       this.alarm = null
       if (this.nextScan != null) clearTimeout(this.nextScan)
@@ -70,8 +75,11 @@ export function createPage() {
       this.setData({ ...guide })
     },
     onUnload() {
-      this.visible = false
+      this.onHide()
+    },
+    disconnect() {
       this.release()
+      this.setData({ ...guide, label: '已断开' })
     },
     error(reason) {
       this.release()
@@ -136,6 +144,7 @@ export function createPage() {
       const client = connect(value, update => {
         if (stamp !== this.generation) return
         if (update.state === 'error') return this.error(update.reason)
+        if (this.reader) return this.reader.update(update)
         if (update.state !== 'online') return this.progress(update.state)
         this.snapshot = update
         this.mode = 'online'
@@ -148,27 +157,37 @@ export function createPage() {
       const { listing, status } = this.snapshot
       const count = listing.rows.length
       this.index = Math.max(0, Math.min(count - 1, this.index))
-      const first = Math.max(0, Math.min(count - 4, this.index - 1))
-      const rows = listing.rows.slice(first, first + 4).map((row, i) => ({
-        name: row.name, number: String(first + i + 1).padStart(2, '0'),
-        focus: first + i === this.index ? 'selected' : '',
-        tag: [row.paused ? '暂停' : '', row.count ? '+' + row.count : ''].filter(Boolean).join('  ')
-      }))
+      const rows = listRows(listing.rows, this.index)
+      for (const row of rows) {
+        const item = listing.rows[Number(row.number) - 1]
+        row.tag = [item.paused ? '暂停' : '', item.count ? '+' + item.count : ''].filter(Boolean).join('  ')
+      }
+      const canRead = count && status.structured
       this.setData({
-        label: '已连接  ' + (status.version || 'RPC ' + status.protocolVersion),
+        label: status.structured === false ? '主机不支持会话' : '已连接  ' + (status.version || 'RPC ' + status.protocolVersion),
         title: count ? 'Bots   ' + (this.index + 1) + ' / ' + count : listing.enabled ? '暂无 Bot' : 'Bots 已关闭',
         subtitle: listing.enabled && listing.total !== null ? 'Needs You   ' + listing.total : '',
-        tip: '', showingList: true, rows,
-        action: count > 1 ? '滑动浏览   轻点刷新' : '轻点刷新', back: '双击断开'
+        tip: '', showingText: false, lines: [], showingList: true, rows,
+        action: canRead ? '滑动浏览   轻点操作' : '轻点刷新', back: '双击断开'
       })
     },
     onKeyUp(event) {
       if (!this.visible) return
+      if (event.repeat) return
+      if (this.reader && ['Backspace', 'ArrowUp', 'ArrowDown', 'Enter'].includes(event.code)) {
+        event.preventDefault()
+        return this.reader.key(event.code)
+      }
       switch (event.code) {
         case 'Enter':
           event.preventDefault()
           if (this.mode === 'idle' || this.mode === 'error') this.scan()
-          else if (this.mode === 'online') this.client.refresh()
+          else if (this.mode === 'online') {
+            if (this.snapshot.status.structured && this.snapshot.listing.rows.length) {
+              this.reader = createReader(this)
+              this.reader.open()
+            } else this.client.refresh()
+          }
           break
         case 'ArrowUp':
         case 'ArrowDown':
@@ -181,8 +200,7 @@ export function createPage() {
         case 'Backspace':
           if (this.mode !== 'idle' && this.mode !== 'error') {
             event.preventDefault()
-            this.release()
-            this.setData({ ...guide, label: '已断开' })
+            this.disconnect()
           }
       }
     }

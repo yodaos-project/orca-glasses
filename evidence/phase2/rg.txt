@@ -1,0 +1,30 @@
+Developer Mode disabled. Zero dynamic widgets.
+ready
+reply-0
+reply-0
+reply-1
+reply-2
+reply-3
+Synthetic startup ['speech-api', 'formats-advertised', 'online']
+Captured bots
+reply-4
+Captured chats
+reply-5
+Captured history
+Captured continued
+Captured user
+Captured voice
+Captured review
+Captured review-end
+Captured confirm
+reply-6
+Captured receipt
+reply-7
+Captured reply
+reply-8
+Captured disconnected
+Injected keys 23
+Exactly one isolated write and expected reads
+Developer Mode disabled. Zero dynamic widgets.
+Developer mode, widgets, agent list and reverse mappings restored
+Synthetic captures saved in .local/rg-simulation

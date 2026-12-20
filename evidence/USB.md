@@ -1,4 +1,6 @@
-# Optional USB test on Rokid Glasses
+# Optional USB test with a real Mobile pairing
+
+For history and reply testing, use the [isolated RG simulator](phase2/README.md#repeat-the-isolated-rg-test). The procedure below checks only pairing, discovery and list refresh.
 
 Use this only for an authorized hardware test. For a check that leaves devices and pairing records untouched, use the [offline quick start](../README.md#quick-start).
 

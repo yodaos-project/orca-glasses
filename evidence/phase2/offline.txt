@@ -1,0 +1,106 @@
+
+> orca-glasses@0.2.0 verify
+> npm test && npm run build && python3 scripts/inspect_release.py && node scripts/test.mjs --packed
+
+
+> orca-glasses@0.2.0 test
+> node scripts/test.mjs
+
+✔ camera permission error, retry, no capture on show or after hide (0.763833ms)
+✔ late camera grant after unload releases tracks without scanning (0.110541ms)
+✔ late detection after back closes bitmap, does not connect (0.0815ms)
+✔ zero and multiple codes release resources, never display rawValue (0.081667ms)
+✔ four visible rows, navigation bounds, refresh and disconnect (0.175042ms)
+✔ hide invalidates pending state and clears any bot data (0.042417ms)
+✔ chat tree skips unmade homes, terminals and group addresses, resolves a live successor (0.129916ms)
+✔ only text from root conversation roles and safe attachment markers reaches the reader (0.136834ms)
+✔ history rejects mismatched session, reset, malformed boundary, epoch and non-progress (0.227542ms)
+✔ no write checkpoint without a positive tail fence and open local chat (0.103709ms)
+✔ official text-body fingerprint is stable, randomness distinguishes explicit sends (0.985875ms)
+✔ delivery classification binds both IDs and distinguishes refusals, queues and uncertainty (0.053916ms)
+✔ paging preserves every Unicode character and blank lines, bounded to 5 × 19 (0.1075ms)
+✔ previous and next history windows, refresh and Back keep the same destination (0.391541ms)
+✔ empty chat response displays a safe empty state (0.090291ms)
+✔ unsupported chat response displays a safe empty state (0.064833ms)
+✔ long review gates confirmation, fresh key selection and single delivery only (0.265584ms)
+✔ rerecord removes the old draft, discard and late callbacks never send (0.125125ms)
+✔ switching chats cancels ASR and archived chats cannot start ASR (0.097292ms)
+✔ onHide removes listeners, private text and target even on late final (0.089792ms)
+✔ onUnload removes listeners, private text and target even on late final (0.084125ms)
+✔ disconnect removes listeners, private text and target even on late final (0.062292ms)
+✔ error removes listeners, private text and target even on late final (0.053333ms)
+✔ permission refusal, interim-only text and timeout cannot produce a draft (0.098916ms)
+✔ Ink numeric timer handle is never cleared before assignment (0.05975ms)
+✔ Orca 1.4.313 transcript and HKDF public fixture (0.566417ms)
+✔ only canonical explicit mobile direct offers, including UTF-8 (0.255084ms)
+✔ desktop interop, ordered mixed kinds, gap, reflection, tampering and replay (4.716833ms)
+✔ no socket without native entropy (6.097042ms)
+✔ ready rejects downgrade before auth (3.228084ms)
+✔ ready rejects key before auth (1.585666ms)
+✔ ready rejects echo before auth (1.540459ms)
+✔ ready rejects selection before auth (1.558166ms)
+✔ ready rejects context before auth (1.86775ms)
+✔ no RPC after bad auth / plaintext (3.373875ms)
+✔ no RPC after bad auth / transcript (3.32125ms)
+✔ no RPC after bad auth / extra (3.30925ms)
+✔ no RPC after bad auth / oversized (3.244083ms)
+✔ no RPC after bad auth / binary (3.272ms)
+✔ negotiation then status then list, refresh serialized, no other RPC or leaks (3.990833ms)
+✔ correlation enforced (3.308375ms)
+✔ no list without bots.mobile.v1 (3.306667ms)
+✔ no list after protocol incompatibility or RPC refusal (3.208667ms)
+✔ refused capabilities cannot start a status RPC (3.175458ms)
+✔ a late auth reply cannot restart a timed out connection (3.130541ms)
+✔ older hosts keep list refresh, no tree or history without structured capability (3.435709ms)
+✔ encrypted reads are bound to selected objects, stale checkpoints cannot send (3.421542ms)
+✔ uncertain mutation probes the same ID once, recorded=true (3.401458ms)
+✔ uncertain mutation probes the same ID once, recorded=false (3.359667ms)
+✔ a dropped socket while confirming is uncertain and cannot requeue (3.2845ms)
+✔ a timed out send consumes a late encrypted reply before its recorded check (3.3225ms)
+✔ no recorded probe without support, sensitive RPC errors stay out of notifications (3.289541ms)
+✔ a host capability without the negotiated client capability leaves the list read-only (3.141875ms)
+✔ a host hiding sessions does not enable chat controls (3.1405ms)
+✔ leaving a conversation invalidates the last write target before selecting another one (3.395ms)
+✔ explicit pre-dispatch rejection does not probe or resend (3.263375ms)
+ℹ tests 56
+ℹ suites 0
+ℹ pass 56
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 142.405291
+
+> orca-glasses@0.2.0 build
+> node scripts/build.mjs
+
+Starting source checks
+Scanning source files
+Loading WASM check engine
+Checking source structure, permissions, and JSON Schemas (4 files)
+Collecting diagnostics
+[passed] JSON syntax and text encoding (3 files)
+[passed] App, Page, Widget, and component structure
+[passed] JS/TS syntax (2 scripts)
+[passed] Permission declarations and direct API use
+[skipped] Page JSON Schemas (0 schemas) (skipped: no Page schemas checked)
+0 diagnostic(s)
+Scanning source files in dist/.stage-jYUBXu
+Collected 4 source files
+Loading WASM engine
+WASM engine ready
+Creating WASM source builder
+Transferring files to WASM incrementally
+Finished transferring files to WASM
+Collecting source inputs
+Resolving engine range
+Preparing files for packaging
+Adding file: AGENTS.md
+Optimized app.js: 18 bytes -> 17 bytes (saved 1 bytes)
+Adding file: app.json
+Adding file: pages/home.ink
+Finalizing package archive
+Package created: dist/orca-glasses.aix (30.97 KB)
+Release checks passed. Six entries. One identical page. Camera, microphone and network only.
+SHA256 1fb73a68e1666ac651a4d7eaa03a3d7edc163e6e0ad40f14ebaa60c1470c8600
+Packed setup passed offline scan, desktop authentication, history, synthetic ASR review, one isolated write, reply, refresh and hide cleanup.

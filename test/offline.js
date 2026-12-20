@@ -8,6 +8,8 @@ import { derivePairedE2EEV2KeySchedule } from '../vendor/orca/paired-e2ee-v2-key
 import { parseOffer, newSession } from '../src/protocol'
 import { connect, readListing } from '../src/client'
 import './page'
+import './sessions'
+import { status as structured, history, tree, journal, sessionId, acceptance, fingerprint } from './desktop'
 
 const keys = nacl.box.keyPair()
 const hostKey = Buffer.from(keys.publicKey).toString('base64')
@@ -95,11 +97,12 @@ function fixture(t) {
   function authorized() {
     const d = ready()
     inject(d.sealText(JSON.stringify({ type: 'e2ee_authenticated', v: 2, transcriptHashB64: d.transcriptHashB64 })))
-    return (method, result, patch = {}) => {
+    return (method, result, patch = {}, inspect) => {
       const req = JSON.parse(d.openText(sent.shift()))
       assert.equal(req.method, method)
       assert.ok(req.deviceToken === testOffer.deviceToken)
-      assert.deepEqual(req.params, method === 'runtime.clientCapabilities.update' ? { clientCapabilities: [] } : undefined)
+      if (inspect) result = inspect(req)
+      else assert.deepEqual(req.params, method === 'runtime.clientCapabilities.update' ? { clientCapabilities: ['agent-session.structured.v1'] } : undefined)
       inject(d.sealText(JSON.stringify({ id: req.id, ok: true, result, ...patch })))
     }
   }
@@ -108,7 +111,7 @@ function fixture(t) {
     assert.equal(sent.length, 0)
     assert.ok(closed || !socket)
   }
-  return { control, sent, events, start, inject, ready, authorized, stopped }
+  return { control, sent, events, start, inject, ready, authorized, stopped, socket }
 }
 
 test('no socket without native entropy', t => {
@@ -200,4 +203,154 @@ test('a late auth reply cannot restart a timed out connection', t => {
     expire.fn()
     f.stopped('timeout')
   } finally { globalThis.setTimeout = original }
+})
+
+function opened(t, host = structured, accepted = ['agent-session.structured.v1']) {
+  const f = fixture(t)
+  const reply = f.authorized()
+  reply('runtime.clientCapabilities.update', { clientCapabilities: accepted })
+  reply('status.get', host)
+  reply('bots.list', listing)
+  const latest = () => f.events.at(-1)
+  const bot = latest().listing.rows[0]
+  function treeRead() {
+    assert.ok(f.control.chats(bot))
+    reply('bots.chatTree', null, {}, req => {
+      assert.deepEqual(req.params, { botId: 'a' })
+      return tree
+    })
+    return latest().chats
+  }
+  function load(chat) {
+    assert.ok(f.control.history(chat))
+    reply('agentSession.history', null, {}, req => {
+      assert.deepEqual(req.params, { sessionId, direction: 'tail', limit: 12 })
+      return history([journal('模拟', 'user', 10)], 'tail', true)
+    })
+    return latest().history
+  }
+  return { ...f, reply, latest, bot, treeRead, load }
+}
+
+test('older hosts keep list refresh, no tree or history without structured capability', t => {
+  const f = opened(t, status)
+  assert.equal(f.control.chats(f.bot), false)
+  assert.equal(f.control.history({}), false)
+  assert.equal(f.sent.length, 0)
+  f.control.refresh()
+  f.reply('bots.list', listing)
+})
+
+test('encrypted reads are bound to selected objects, stale checkpoints cannot send', t => {
+  const f = opened(t)
+  assert.equal(f.control.chats({ ...f.bot }), false)
+  const [chat] = f.treeRead()
+  assert.equal(f.control.history({ ...chat }), false)
+  const initial = f.load(chat)
+  assert.equal(f.control.send({ ...initial }, '草稿'), false)
+  assert.ok(f.control.history(chat, initial.older))
+  assert.equal(f.control.send(initial, '草稿'), false)
+  f.reply('agentSession.history', null, {}, req => {
+    assert.deepEqual(req.params, { sessionId, cursor: { epoch: 'demo', sequence: 10 }, direction: 'before', limit: 12 })
+    return history([journal('早', 'assistant', 2)], 'before')
+  })
+  assert.equal(f.latest().history.fence, null)
+  assert.equal(f.control.send(f.latest().history, '草稿'), false)
+  assert.equal(f.sent.length, 0)
+})
+
+for (const recorded of [true, false]) test('uncertain mutation probes the same ID once, recorded=' + recorded, t => {
+  const f = opened(t)
+  const page = f.load(f.treeRead()[0])
+  let op
+  assert.ok(f.control.send(page, '草稿'))
+  assert.equal(f.control.send(page, '草稿'), false)
+  f.reply('agentSession.send', null, {}, req => {
+    op = req.params.envelope.clientOperationId
+    assert.equal(req.params.envelope.expectedRuntimeFence, 5)
+    assert.equal(req.params.envelope.payloadFingerprint, fingerprint('草稿'))
+    return acceptance(op, 'unknown')
+  })
+  f.reply('agentSession.sendRecorded', null, {}, req => {
+    assert.deepEqual(req.params, { sessionId, clientMessageId: op })
+    return { recorded }
+  })
+  assert.equal(f.latest().result, recorded ? 'recorded' : 'unknown')
+  assert.equal(f.control.send(page, '草稿'), false)
+  assert.equal(f.sent.length, 0)
+})
+
+test('a dropped socket while confirming is uncertain and cannot requeue', t => {
+  const f = opened(t)
+  const page = f.load(f.treeRead()[0])
+  f.control.send(page, '草稿')
+  assert.equal(f.sent.length, 1)
+  f.socket.onclose()
+  assert.equal(f.latest().reason, 'uncertain')
+  assert.equal(f.control.send(page, '草稿'), false)
+  assert.equal(f.sent.length, 1)
+})
+
+test('a timed out send consumes a late encrypted reply before its recorded check', t => {
+  const f = opened(t)
+  const page = f.load(f.treeRead()[0])
+  const saved = globalThis.setTimeout
+  try {
+    let expire
+    globalThis.setTimeout = fn => { expire = fn; return 124 }
+    f.control.send(page, '草稿')
+    expire()
+    assert.equal(f.sent.length, 2)
+    let op
+    f.reply('agentSession.send', null, {}, req => {
+      op = req.params.envelope.clientOperationId
+      return acceptance(op)
+    })
+    f.reply('agentSession.sendRecorded', null, {}, req => {
+      assert.equal(req.params.clientMessageId, op)
+      return { recorded: true }
+    })
+    assert.equal(f.latest().result, 'recorded')
+    assert.equal(f.sent.length, 0)
+  } finally { globalThis.setTimeout = saved }
+})
+
+test('no recorded probe without support, sensitive RPC errors stay out of notifications', t => {
+  const f = opened(t, { ...structured, capabilities: structured.capabilities.slice(0, 2) })
+  f.control.send(f.load(f.treeRead()[0]), '草稿')
+  f.reply('agentSession.send', null, { ok: false, error: { message: 'secret' } }, () => null)
+  assert.equal(f.latest().result, 'unknown')
+  assert.doesNotMatch(JSON.stringify(f.events), /secret|草稿/)
+  assert.equal(f.sent.length, 0)
+})
+
+test('a host capability without the negotiated client capability leaves the list read-only', t => {
+  const f = opened(t, structured, [])
+  assert.equal(f.control.chats(f.bot), false)
+  assert.equal(f.sent.length, 0)
+})
+
+test('a host hiding sessions does not enable chat controls', t => {
+  const f = opened(t, { ...structured, agentSessionsHidden: true })
+  assert.equal(f.control.chats(f.bot), false)
+  assert.equal(f.sent.length, 0)
+})
+
+test('leaving a conversation invalidates the last write target before selecting another one', t => {
+  const f = opened(t)
+  const [chat] = f.treeRead()
+  const page = f.load(chat)
+  f.control.leaveChat()
+  assert.equal(f.control.send(page, '旧草稿'), false)
+  f.control.leaveBot()
+  assert.equal(f.control.history(chat), false)
+  assert.equal(f.sent.length, 0)
+})
+
+test('explicit pre-dispatch rejection does not probe or resend', t => {
+  const f = opened(t)
+  f.control.send(f.load(f.treeRead()[0]), '草稿')
+  f.reply('agentSession.send', null, { ok: false, error: { code: 'method_not_found' } }, () => null)
+  assert.equal(f.latest().result, 'refused')
+  assert.equal(f.sent.length, 0)
 })

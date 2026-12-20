@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, mkdtempSync, rmSy
 import { execFileSync } from 'node:child_process'
 
 const read = file => readFileSync(file, 'utf8')
-const licences = ['vendor/orca/LICENSE', 'node_modules/@noble/hashes/LICENSE', 'node_modules/tweetnacl/LICENSE']
+const licences = ['LICENSE', 'vendor/orca/LICENSE', 'node_modules/@noble/hashes/LICENSE', 'node_modules/tweetnacl/LICENSE']
 const notices = licences.map(read).join('\n')
 const output = await build({
   entryPoints: ['src/page.js'], write: false, bundle: true, platform: 'browser',

@@ -16,7 +16,7 @@ with ZipFile(bundle) as archive:
     expected = {"AGENTS.md", "META-INF/aix/manifest.json", "VERSION", "app.js", "app.json", "pages/home.ink"}
     verify(set(archive.namelist()) == expected and len(archive.namelist()) == len(expected), "unexpected files")
     app = json.loads(archive.read("app.json"))
-    verify(app["pages"] == ["pages/home"] and set(app["permissions"]) == {"CAMERA", "INTERNET"}, "manifest")
+    verify(app["pages"] == ["pages/home"] and set(app["permissions"]) == {"CAMERA", "INTERNET", "RECORD_AUDIO"}, "manifest")
     page = archive.read("pages/home.ink")
     verify(page == Path("dist/orca-glasses.ink").read_bytes(), "page mismatch")
     for file in expected:
@@ -26,7 +26,12 @@ with ZipFile(bundle) as archive:
                              else rb'orca://pair\?code=[\w-]+', data), "forbidden release strings")
     for required in (b"BarcodeDetector", b"grabFrame", b"getRandomValues", b"e2ee_authenticated",
                      b"runtime.clientCapabilities.update", b"status.get", b"bots.list",
+                     b"agent-session.structured.v1", b"SpeechRecognition", b"zh-CN", b"bots.chatTree", b"agentSession.history",
+                     b"agentSession.send", b"agentSession.sendRecorded", b"Orca Glasses contributors",
                      b"Lovecast Inc.", b"Paul Miller"):
         verify(required in page, "missing production code or notices")
-    print("Release checks passed. Six entries. One identical page. Camera and network only.")
+    for forbidden in (b"bots.chat.open", b"bots.chats.seen", b"agentSession.create",
+                      b"agentSession.ensure", b"agentSession.respondTo", b"SIMHUD", b"demo-session"):
+        verify(forbidden not in page, "test path or disallowed RPC")
+    print("Release checks passed. Six entries. One identical page. Camera, microphone and network only.")
     print("SHA256", hashlib.sha256(bundle.read_bytes()).hexdigest())

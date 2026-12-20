@@ -1,16 +1,18 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import nacl from 'tweetnacl'
-import { DesktopMobileE2EEV2Session } from '../vendor/orca/mobile-e2ee-v2-desktop-session'
+import { syntheticDesktop } from './desktop.js'
+import { SyntheticSpeech, answer, spoken, previous } from './synthetic.js'
 
 // Execute exactly the built setup module, not the test page. Mock only the OS,
 // image result and WebSocket, keeping real desktop and production crypto.
 const setup = readFileSync('dist/orca-glasses.ink', 'utf8').match(/<script setup>([\s\S]*?)<\/script>/)[1]
 const { default: page } = await import('data:text/javascript;base64,' + Buffer.from(setup).toString('base64'))
-const keys = nacl.box.keyPair()
+const desktop = syntheticDesktop()
+globalThis.SpeechRecognition = SyntheticSpeech
 const token = Buffer.from(nacl.randomBytes(24)).toString('hex')
 const invitation = 'orca://pair?code=' + Buffer.from(JSON.stringify({
-  scope: 'mobile', v: 2, publicKeyB64: Buffer.from(keys.publicKey).toString('base64'),
+  scope: 'mobile', v: 2, publicKeyB64: desktop.publicKeyB64,
   deviceToken: token, endpoint: 'ws://127.0.0.1:6768'
 })).toString('base64url')
 
@@ -38,29 +40,46 @@ page.onShow()
 await page.scan()
 assert.ok(socket && released && stopped)
 socket.onopen()
-const desktop = DesktopMobileE2EEV2Session.create({
-  hello: JSON.parse(sent.shift()), serverSecretKey: keys.secretKey,
-  expectedContext: { transport: 'direct' }
-})
-socket.onmessage({ data: JSON.stringify(desktop.ready) })
-const receive = () => JSON.parse(desktop.openText(sent.shift()))
-const emit = message => socket.onmessage({ data: desktop.sealText(JSON.stringify(message)) })
-const auth = receive()
-assert.ok(auth.type === 'e2ee_auth' && auth.v === 2 &&
-  auth.transcriptHashB64 === desktop.transcriptHashB64 && auth.deviceToken === token)
-emit({ type: 'e2ee_authenticated', v: 2, transcriptHashB64: desktop.transcriptHashB64 })
-for (const [method, result] of [
-  ['runtime.clientCapabilities.update', {}],
-  ['status.get', { appVersion: '1.4.313', protocolVersion: 3, capabilities: ['bots.mobile.v1'] }],
-  ['bots.list', { botsEnabled: true, bots: [{ id: 'test', name: '示例', paused: false }], needsYou: { test: 1 } }]
-]) {
-  const req = receive()
-  assert.ok(req.method === method && req.deviceToken === token)
-  emit({ id: req.id, ok: true, result })
+function flush() {
+  while (sent.length) socket.onmessage({ data: desktop.receive(sent.shift()) })
 }
+function press(...keys) {
+  for (const code of keys) {
+    page.onKeyUp({ code, preventDefault() {} })
+    flush()
+  }
+}
+flush()
 assert.equal(page.data.rows[0].name, '示例')
 assert.equal(page.data.rows[0].tag, '+1')
 assert.ok(!JSON.stringify(page.data).includes(token))
+const enter = 'Enter', up = 'ArrowUp', down = 'ArrowDown', back = 'Backspace'
+const text = () => page.data.lines.map(line => line.text).join('')
+press(enter, enter)
+assert.equal(page.data.rows.length, 2)
+press(enter)
+const first = text()
+press(down)
+assert.equal(first + text(), previous)
+press(up, enter, down, enter)
+assert.equal(text(), '请说中文')
+press(enter)
+const start = text()
+press(down)
+assert.equal(start + text(), spoken)
+press(enter)
+assert.equal(page.data.rows[0].focus, 'selected')
+assert.equal(desktop.writes, 0)
+press(down, enter)
+assert.equal(desktop.writes, 1)
+assert.equal(text(), '主机已接受')
+press(enter)
+assert.equal(text(), answer)
+assert.deepEqual(desktop.calls, ['runtime.clientCapabilities.update', 'status.get', 'bots.list',
+  'bots.chatTree', 'agentSession.history', 'agentSession.send', 'agentSession.history'])
+press(back, back, enter, down, enter)
+assert.equal(desktop.calls.at(-1), 'bots.list')
 page.onHide()
+assert.ok(!JSON.stringify(page.data).includes(answer))
 assert.ok(socket.closed && sent.length === 0 && page.data.rows.length === 0)
-console.log('Packed setup passed offline scan, desktop authentication, RPC order, HUD data and hide cleanup.')
+console.log('Packed setup passed offline scan, desktop authentication, history, synthetic ASR review, one isolated write, reply, refresh and hide cleanup.')
