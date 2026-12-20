@@ -1,111 +1,172 @@
 # Orca Glasses
 
-Read an existing Orca bot conversation, dictate a reply in Mandarin and review every page before sending. Orca Glasses is an independent AIUI client for **Rokid Glasses (RG)** with a 480 × 352 monochrome green display and Chinese controls.
+Read an Orca chat on **Rokid Glasses**. Dictate a reply in Mandarin, check the text and tap to send.
 
-**Experimental · 0.2.0** — RG hardware tests covered real USB pairing and bot discovery in the first release. The new conversation and reply flow ran on the glasses with synthetic speech and an isolated test server. Live dictation, camera scanning and full-package installation remain unverified.
+An independent, experimental AIUI client for the 480 × 352 monochrome HUD.
 
-![Green HUD illustration with bot 5 of 8 selected, three pending items and one paused bot](docs/hud.svg)
+[Quick start](#quick-start) · [Build](#build-the-aix-package) · [Hardware results](#hardware-results)
 
-*Illustration with sample data and English labels. See the actual RG screens for [history](evidence/phase2/history.png), [draft review](evidence/phase2/review.png) and [confirmation](evidence/phase2/confirm.png). The SIM label identifies fictional content.*
+<p>
+  <a href="docs/screens/bots.png"><img src="docs/screens/bots.png" width="376" alt="Bot list with the project assistant selected and three items needing attention"></a>
+  <a href="docs/screens/history.png"><img src="docs/screens/history.png" width="376" alt="Latest assistant message in the Friday demo chat, page one of two"></a>
+</p>
 
-[Quick start](#quick-start) · [Build](#build-the-aix-package) · [Controls](#pair-and-navigate) · [Privacy](#privacy-and-revocation) · [Test results](#hardware-results)
+*Ink screenshots with fictional data. Select any image to see it at full size. [Earlier RG tests](evidence/phase2/README.md) used simulated speech.*
+
+## Pair and navigate
+
+Open **Settings → Mobile** on a trusted Orca desktop. Choose a local direct connection the glasses can reach. Tap to scan one invitation. Scanning stops after a match, ten frames or 16 seconds.
+
+<p>
+  <a href="docs/screens/pair.png"><img src="docs/screens/pair.png" width="376" alt="Pairing guide for a local Orca Mobile invitation"></a>
+  <a href="docs/screens/chats.png"><img src="docs/screens/chats.png" width="376" alt="Existing conversations with Friday demo selected and a closed chat below"></a>
+</p>
+
+Swipe to move, tap to select and double tap to go back. These gestures correspond to **Up / Down**, **Enter** and **Backspace**. Hardware tests used injected keys.
+
+- **Choose a bot.** Tap to see its chats. Move up from the first bot to select **刷新列表** (refresh). Double tap on the bot list to disconnect.
+- **Read a chat.** Start at the newest message. Move up for earlier pages and down for later ones. Select **刷新到最新** to check for a reply.
+- **Go back.** Double tap to return to the chat list. During a pending read, going back disconnects. Hiding or closing the app ends the session.
+
+The reader shows user, assistant and system text. It marks images and shortened messages, skips tool activity and never marks a chat as read. Hosts without structured sessions offer list refresh only.
+
+## Dictate a reply
+
+**Speak.** In an eligible chat, tap, move down to **语音回复 · 中文** and tap again. Speak Mandarin. Tap to finish or double tap to cancel.
+
+<p>
+  <a href="docs/screens/voice.png"><img src="docs/screens/voice.png" width="376" alt="Mandarin voice input with controls to stop or cancel"></a>
+  <a href="docs/screens/review.png"><img src="docs/screens/review.png" width="376" alt="Unsent transcript with chat and bot names visible"></a>
+</p>
+
+**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Double tap to discard it, or tap and choose **重新录音** to start over.
+
+**Send.** Tap on the last page. The menu opens on **继续核对** (keep reviewing). Move down to **确认发送** and tap to send. A real bot may act on the message. After the receipt appears, tap to refresh.
+
+<p>
+  <a href="docs/screens/confirm.png"><img src="docs/screens/confirm.png" width="376" alt="Confirm send explicitly selected below keep reviewing"></a>
+  <a href="docs/screens/reply.png"><img src="docs/screens/reply.png" width="376" alt="The refreshed conversation shows the latest assistant reply"></a>
+</p>
+
+An accepted or queued message may still be waiting for a reply. If delivery is uncertain or the host only reports a record, **check the desktop before sending anything else**. The client never resends automatically.
+
+<details>
+<summary>12 more screens · scanning, refresh, paging, voice controls, delivery and errors</summary>
+
+<p>
+  <a href="docs/screens/scan.png"><img src="docs/screens/scan.png" width="376" alt="Scanner waiting for one trusted QR code"></a>
+  <a href="docs/screens/authenticate.png"><img src="docs/screens/authenticate.png" width="376" alt="Encrypted authentication in progress"></a>
+</p>
+
+<p>
+  <a href="docs/screens/refresh.png"><img src="docs/screens/refresh.png" width="376" alt="Refresh selected above the first bot"></a>
+  <a href="docs/screens/empty.png"><img src="docs/screens/empty.png" width="376" alt="A bot with no existing chats"></a>
+</p>
+
+<p>
+  <a href="docs/screens/user.png"><img src="docs/screens/user.png" width="376" alt="An earlier user message asking for the previous demo plan"></a>
+  <a href="docs/screens/continued.png"><img src="docs/screens/continued.png" width="376" alt="Second page of the original assistant message"></a>
+</p>
+
+<p>
+  <a href="docs/screens/actions.png"><img src="docs/screens/actions.png" width="376" alt="Voice reply selected below the default refresh action"></a>
+  <a href="docs/screens/review-end.png"><img src="docs/screens/review-end.png" width="376" alt="Last page of the transcript with a prompt to continue"></a>
+</p>
+
+<p>
+  <a href="docs/screens/sending.png"><img src="docs/screens/sending.png" width="376" alt="Waiting for the host after a confirmed send"></a>
+  <a href="docs/screens/receipt.png"><img src="docs/screens/receipt.png" width="376" alt="Host acceptance with a prompt to refresh the conversation"></a>
+</p>
+
+<p>
+  <a href="docs/screens/permission.png"><img src="docs/screens/permission.png" width="376" alt="Camera access denied with an option to retry"></a>
+  <a href="docs/screens/disconnected.png"><img src="docs/screens/disconnected.png" width="376" alt="Disconnected and ready to pair again"></a>
+</p>
+
+</details>
 
 ## Quick start
 
-From the repository root, use Node.js 22.13+ and npm. No glasses, Orca account or AIX tools are needed.
+From the repository root, use Node.js 22.13+ and npm. After dependency installation, the tests run offline without glasses, an Orca account or the AIX CLI.
 
 ```sh
 npm ci --no-audit --no-fund
 npm test
 ```
 
-Installation needs network access unless dependencies are cached. The tests run offline. Expect **56 passed, 0 failed**. They cover encryption, capability checks, history navigation, speech failures, draft disposal and duplicate prevention. All test conversations are fictional.
+Expect **58 passed, 0 failed**. The suite covers encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
 
 ## Build the AIX package
 
-Put Python 3 and the AIX CLI on your `PATH`. The full check ran on macOS with Node.js 26.13.1, npm 11.20.0, Python 3.9.6 and AIX CLI 0.13.0.
-
-If needed, install the CLI locally and add it to the current shell.
+Use Python 3 and AIX CLI 0.13.0. The full check ran on macOS with Node.js 26.13.1, npm 11.20.0 and Python 3.9.6. If needed, install the CLI locally.
 
 ```sh
 npm install --prefix .local/tools --no-audit --no-fund @yodaos-pkg/aix-cli@0.13.0
 export PATH="$PWD/.local/tools/node_modules/.bin:$PATH"
 ```
 
-After the quick start, verify the full build.
-
 ```sh
 npm run verify
 aix list dist/orca-glasses.aix
 ```
 
-Look for `0 diagnostic(s)`, `Packed setup passed` and six archive entries. Verification checks the packaged page byte for byte, then exercises it in Node.js against an encrypted test endpoint. The endpoint accepts one synthetic message and returns a fixed reply. [See sample output](evidence/phase2/offline.txt).
+Look for `0 diagnostic(s)`, `Packed setup passed` and six archive entries. The [packed test](test/packed.js) checks the built page against an encrypted fixture with one synthetic write and a fixed reply. For a build alone, `npm run build` creates `dist/orca-glasses.aix` and `dist/orca-glasses.ink`.
 
-For a build alone, use `npm run build`. It bundles imports from outside `app/`, runs `aix check` and writes `dist/orca-glasses.aix` and the standalone debug page `dist/orca-glasses.ink`.
+To regenerate this gallery, put the desktop `ink-open` binary on your `PATH` or set `INK_OPEN` to its path. Run `npm run screenshots`. The [capture script](scripts/screenshots.mjs) drives the bundled page with fictional events, then renders its display data and template in Ink’s headless green theme. It opens neither camera nor microphone.
 
-> **Upload warning.** A successful `aix install` with CLI 0.13.0 queues the app for upload through the paired phone. The commands above stop at local verification. A local-only installation path for the full package remains unverified.
-
-## Pair and navigate
-
-Use a trusted desktop and an AIUI host that can load the package and grant permissions. The build targets Ink `>=0.22.0-rc.20261215205547` with camera capture, QR detection, WebSocket, BigInt, secure randomness and `SpeechRecognition`.
-
-**Controls** — Use **Up / Down** to move, **Enter** to select and **Backspace** to go back. The intended gestures are swipe, tap and double tap. Hardware tests used injected Android keys.
-
-1. Open **Orca Settings → Mobile** on the desktop. Choose a local direct connection reachable from the glasses.
-2. With the page in the foreground, press **Enter** and hold one QR code steady in view. Scanning stops on a match, after ten frames or after 16 seconds.
-3. Select a bot. Its menu offers **查看已有对话** (existing chats), **刷新 Bot 列表** (refresh) and **断开连接** (disconnect). On a host without structured sessions, Enter just refreshes the list. **Needs You** shows counts when available.
-4. Select an existing conversation. The reader opens at the newest message. Move up for earlier text and down for later text. The role, message position within the current batch and page number appear above the text. Press **Enter** and choose **刷新到最新** to fetch the latest reply.
-
-Backspace returns to the previous screen, disconnects from the bot list or exits from the start screen. During a pending read it disconnects. Hiding or closing the page ends the session. Scan again to reconnect.
-
-### Dictate a reply
-
-1. In the latest batch of an eligible chat, press **Enter**, move down to **语音回复 · 中文** and press **Enter**. Only this action or an explicit re-record starts recognition. Speak Mandarin. Press **Enter** to finish or **Backspace** to cancel.
-2. Check the bot and chat at the top. Page through the **entire draft**. Nothing has been sent. Backspace discards the draft. Press Enter for options including **重新录音** (re-record) and **丢弃草稿** (discard).
-3. On the last page, press **Enter** to open the menu. Its default returns to review. Move down to **确认发送** (confirm send) and press **Enter** to send the reviewed text to that chat. A real bot may act on your message.
-4. Wait for the result, then press **Enter** to refresh. A host acceptance or queue entry does not guarantee a reply. If the result is unknown or only recorded, check the desktop before doing anything else. **Do not resend an uncertain message.**
-
-The reader shows user, assistant and system messages. Images appear as placeholders. It skips tools, reasoning and nested agents. Host-shortened text is marked. Replies require an open, unshared home or side chat and a current runtime fence from the host. Older history batches are read-only.
+> **Upload warning.** A successful `aix install` with CLI 0.13.0 queues the app for upload through the paired phone. The commands above stay local. A local-only installation path for the full package remains unverified.
 
 ## Privacy and revocation
 
-Treat each invitation like a password. Keep QR codes, private conversations, recordings and raw logs out of chats and issue reports. The [manifest](app/app.json) requests three permissions.
+The app targets an interactive AIUI host running Ink `>=0.22.0-rc.20261215205547`. Its [manifest](app/app.json) requests three permissions.
 
-| Permission | Use |
+| Permission | Purpose |
 | --- | --- |
-| `CAMERA` | Read QR frames in memory. Release each frame and stop the camera before connecting. |
-| `INTERNET` | Connect directly to the desktop. The host’s recognition service may also use the network. |
-| `RECORD_AUDIO` | Let Ink capture speech during user-initiated dictation. The recognition provider may process audio remotely. Check its privacy terms before speaking. |
+| `CAMERA` | Detect the QR code in memory. Release frames and stop capture before connecting. |
+| `INTERNET` | Connect directly to the desktop. The host’s speech service may also use the network. |
+| `RECORD_AUDIO` | Let Ink capture speech when you choose voice reply or re-record. The recognition provider may process audio remotely. |
 
-The client sends only confirmed text to Orca. It does not save audio, credentials, drafts or history to local storage. Hiding the page cancels recognition and clears session references. JavaScript cannot guarantee immediate erasure of every copy. A message already sent can remain on the desktop and with the bot’s provider.
+Keep invitations, conversations and raw logs out of issue reports. The app keeps credentials, drafts and history in memory. It cancels recognition when hidden. JavaScript cannot guarantee immediate erasure of every copy. Confirmed text can remain on the desktop and with the bot’s provider.
 
 **Disconnecting leaves the desktop pairing in place.** In **Settings → Mobile**, match the device name and pairing time, then revoke just that record.
 
 ## How it works
 
-- [The page](src/page.js) owns the camera, foreground lifecycle and [Ink layout](app/pages/home.ink). [The reader](src/reader.js) binds the selected bot and chat to one connection. [Speech input](src/speech.js) accepts only final results from the current recognition run.
-- [The protocol adapter](src/protocol.js) pins the desktop key from a direct Mobile v2 invitation and authenticates over an end-to-end encrypted WebSocket. It rejects downgrades and requires secure randomness.
-- [The client](src/client.js) negotiates capabilities and reads `status.get` and `bots.list`. Chat browsing uses `bots.chatTree` and `agentSession.history`. It never creates chats, marks them read, approves requests or drives terminals.
-- [Each confirmed send](src/sessions.js) consumes one history checkpoint. `agentSession.send` carries a unique operation ID, payload fingerprint and runtime fence. If delivery is ambiguous, a supporting host may receive one `agentSession.sendRecorded` query for the same ID. The client never retries a write automatically.
+- [The page](src/page.js) handles the foreground session and [Ink layout](app/pages/home.ink). [The reader](src/reader.js) keeps each [speech draft](src/speech.js) tied to one bot, chat and history checkpoint.
+- [The protocol adapter](src/protocol.js) pins the desktop key from the Mobile invitation. It requires secure randomness and E2EE v2 over WebSocket. [The client](src/client.js) negotiates capabilities, reads status and lists bots. Browsing uses `bots.chatTree` and `agentSession.history`.
+- [A confirmed send](src/sessions.js) uses `agentSession.send` with one operation ID, payload fingerprint and runtime fence. After an ambiguous response, a supporting host can receive one `agentSession.sendRecorded` query for that ID. The app never creates a chat, approves requests or drives a terminal.
 
 ## Hardware results
 
-| Check | RG result |
+| Test | What ran on RG |
 | --- | --- |
-| [Pairing and list, 0.1.0](evidence/README.md) | Native QR detection from an in-memory bitmap, E2EE v2 over USB via `adb reverse`, real Orca Desktop 1.4.313, eight bots before and after refresh, **Needs You 0**. |
-| [History and reply, 0.2.0](evidence/phase2/README.md) | 23 injected keys, two sample chats, paged history and draft, one confirmed write to an isolated endpoint, [fixed reply](evidence/phase2/reply.png), list refresh and disconnect. |
-| Media | The standalone page showed [camera permission denied](evidence/final-scan.png). RG exposed the speech API and advertised audio formats. No microphone was opened during testing. |
-| Unverified | Optical scanning, live ASR and permission prompts, real desktop chat reads and writes, Wi-Fi, WSS, physical gestures and full-package installation. |
+| [Pairing and discovery](evidence/README.md) | The original build read an in-memory QR image, authenticated over USB via `adb reverse` and matched all eight bots on Orca Desktop 1.4.313. |
+| [History and replies](evidence/phase2/README.md) | The previous layout ran with simulated speech and an isolated host. It accepted one confirmed write, displayed a scripted reply and disconnected. |
+| Current layout | Verified offline in Ink and through the packed page test. The updated controls have yet to run on RG. |
 
-The [isolated USB procedure](evidence/phase2/README.md#repeat-the-isolated-rg-test) uses synthetic data. The separate [pairing procedure](evidence/USB.md) creates and revokes a real Mobile pairing. Both require an authorized idle device.
+<details>
+<summary>Earlier RG captures · simulated history and confirmation</summary>
+
+<p>
+  <a href="evidence/phase2/history.png"><img src="evidence/phase2/history.png" width="300" alt="Previous layout on RG with a simulated assistant message"></a>
+  <a href="evidence/phase2/confirm.png"><img src="evidence/phase2/confirm.png" width="300" alt="Previous confirmation menu on RG with a synthetic destination"></a>
+</p>
+
+The SIM mark identifies the isolated test. The white hint below the HUD belongs to the system.
+
+</details>
+
+The debug page lacked camera permission. RG exposed the recognition API and advertised audio formats. Optical scanning, live dictation, permission prompts, real desktop chat reads and writes, Wi-Fi, WSS, physical gestures and full installation remain unverified.
+
+The [isolated RG test](evidence/phase2/README.md#repeat-the-isolated-rg-test) uses fictional data. The separate [pairing procedure](evidence/USB.md) creates and revokes a real Mobile pairing. Both require an authorized idle device.
 
 ## Troubleshooting
 
 - **Camera or microphone denied** — Use a host with normal permission prompts. A standalone debug page can lack manifest permissions.
-- **QR or host verification failed** — Confirm the desktop source and use one fresh local Mobile invitation. Relay, runtime and mixed-mode invitations are unsupported. Never bypass the key check.
-- **No list or chat** — Check the direct route, `bots.mobile.v1` and negotiated `agent-session.structured.v1`. Open an existing ordinary chat on the desktop. Keep public network access disabled.
-- **No voice option** — Refresh the latest history. Closed, shared, automation and connector chats are read-only. For recognition errors, check the host service and try a shorter utterance. Drafts over 2,048 UTF-16 code units are rejected in full.
+- **Invitation rejected** — Use a fresh, direct Mobile invitation from your own desktop. Check the local route and the desktop identity. Keep public access disabled.
+- **No chats** — Check `bots.mobile.v1` and negotiated `agent-session.structured.v1`. Create an ordinary chat on the desktop if needed.
+- **No voice option** — Refresh the latest history. Only open, unshared home or side chats with a current runtime fence allow replies. For recognition errors, try a shorter utterance. Drafts over 2,048 UTF-16 code units are rejected in full.
 
 ## License
 
-[MIT](LICENSE) © 2026 Orca Glasses contributors. See [Orca source provenance and third-party notices](vendor/orca/README.md) and the [upstream MIT license](vendor/orca/LICENSE).
+[MIT](LICENSE) © 2026 Orca Glasses contributors. See [source provenance and third-party notices](vendor/orca/README.md) and the [upstream MIT license](vendor/orca/LICENSE).

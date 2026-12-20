@@ -9,6 +9,7 @@
     "build": "node scripts/build.mjs",
     "test": "node scripts/test.mjs",
     "verify": "npm test && npm run build && python3 scripts/inspect_release.py && node scripts/test.mjs --packed",
+    "screenshots": "npm run build && node scripts/screenshots.mjs",
     "test:rg": "python3 scripts/rg.py",
     "test:rg:sim": "python3 scripts/rg_sim.py"
   },

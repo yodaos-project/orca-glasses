@@ -29,9 +29,8 @@ const steps = {
 }
 
 const guide = {
-  label: '未连接', title: '扫描 Mobile 配对码',
-  subtitle: '在 Orca 设置中选择本地直连',
-  tip: '请只扫描你信任的主机',
+  label: '', title: 'Orca', notice: '扫描 Mobile 配对码', scanMark: true,
+  subtitle: '在 Orca 设置中选择本地直连', tip: '只扫描你信任的主机',
   action: '轻点扫码', back: '双击退出', rows: [], lines: [], showingList: false, showingText: false
 }
 
@@ -85,13 +84,13 @@ export function createPage() {
       this.release()
       this.mode = 'error'
       const [title, subtitle] = messages[reason] || messages.network
-      this.setData({ ...guide, label: '!  请重试', title, subtitle, tip: '', action: '轻点重试' })
+      this.setData({ ...guide, scanMark: false, notice: title, subtitle, tip: '', action: '轻点重试' })
     },
     progress(state) {
       this.mode = state
       this.setData({
-        ...guide, label: ['capture', 'detect'].includes(state) ? '扫码中' : '正在连接',
-        title: steps[state], subtitle: state === 'capture' ? '保持镜头稳定' : '',
+        ...guide, scanMark: state === 'detect',
+        notice: steps[state], subtitle: state === 'capture' ? '保持镜头稳定' : '',
         tip: '', action: '', back: '双击取消'
       })
     },
@@ -156,19 +155,27 @@ export function createPage() {
     renderRows() {
       const { listing, status } = this.snapshot
       const count = listing.rows.length
-      this.index = Math.max(0, Math.min(count - 1, this.index))
+      const canRead = count > 0 && status.structured
+      // Up from the first bot selects Refresh. A separate tap runs it.
+      this.index = Math.max(canRead ? -1 : 0, Math.min(count - 1, this.index))
       const rows = listRows(listing.rows, this.index)
       for (const row of rows) {
-        const item = listing.rows[Number(row.number) - 1]
+        const item = listing.rows[row.number - 1]
         row.tag = [item.paused ? '暂停' : '', item.count ? '+' + item.count : ''].filter(Boolean).join('  ')
       }
-      const canRead = count && status.structured
+      const refresh = this.index === -1
+      if (refresh) {
+        rows.splice(3)
+        rows.unshift({ number: 0, name: '刷新列表', tag: '', focus: 'selected' })
+      }
+      const needs = listing.enabled && listing.total ? 'Needs You  ' + listing.total : ''
       this.setData({
-        label: status.structured === false ? '主机不支持会话' : '已连接  ' + (status.version || 'RPC ' + status.protocolVersion),
-        title: count ? 'Bots   ' + (this.index + 1) + ' / ' + count : listing.enabled ? '暂无 Bot' : 'Bots 已关闭',
-        subtitle: listing.enabled && listing.total !== null ? 'Needs You   ' + listing.total : '',
-        tip: '', showingText: false, lines: [], showingList: true, rows,
-        action: canRead ? '滑动浏览   轻点操作' : '轻点刷新', back: '双击断开'
+        ...guide, scanMark: false, label: status.structured === false && count ? '主机不支持会话' : needs,
+        title: 'Bots', subtitle: count && !refresh ? (this.index + 1) + '/' + count : '',
+        notice: count ? '' : listing.enabled ? '暂无 Bot' : 'Bots 已关闭',
+        tip: '', showingList: count > 0, rows,
+        action: !canRead || refresh ? '轻点刷新' : this.index === 0 ? '轻点查看   上滑选刷新' : '轻点查看',
+        back: '双击断开'
       })
     },
     onKeyUp(event) {
@@ -183,10 +190,13 @@ export function createPage() {
           event.preventDefault()
           if (this.mode === 'idle' || this.mode === 'error') this.scan()
           else if (this.mode === 'online') {
-            if (this.snapshot.status.structured && this.snapshot.listing.rows.length) {
+            if (this.index >= 0 && this.snapshot.status.structured && this.snapshot.listing.rows.length) {
               this.reader = createReader(this)
               this.reader.open()
-            } else this.client.refresh()
+            } else {
+              this.index = 0
+              this.client.refresh()
+            }
           }
           break
         case 'ArrowUp':

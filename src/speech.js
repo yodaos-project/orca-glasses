@@ -35,7 +35,7 @@ export function dictate(onState, onFinish) {
     stop() {
       if (!active || finishing) return
       finishing = true
-      onState('正在识别')
+      onState('正在识别', true)
       deadline(8000)
       try { recognition.stop() } catch (e) { failed(e) }
     }

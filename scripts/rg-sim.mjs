@@ -25,7 +25,11 @@ const script = await build({
 const js = script.outputFiles[0].text
 if (js.includes('new SpeechRecognition(') || !js.includes('展台设备')) throw Error('Missing synthetic recognition')
 const notices = source.slice(source.indexOf('/*!'), source.indexOf('*/') + 2)
-const layout = source.slice(source.lastIndexOf('</script>')).replace('>Orca</text>', '>SIM</text>')
+// Preserve the capture guard's SIM glyphs even when a screen has no brand.
+const head = '<view class="line head">'
+const mark = '<text style="margin-left:24px;margin-right:20px;font-size:21px;line-height:28px;font-weight:500;color:#00ff00;">SIM</text>'
+const layout = source.slice(source.lastIndexOf('</script>')).replace(head, head + mark)
+if (!layout.includes(mark)) throw Error('Cannot mark the isolated view')
 writeFileSync(page, '<script setup>\n' + notices + '\n' + js + '\nexport default Sim.default\n' + layout)
 const server = createServer()
 const wss = new WebSocketServer({ server, perMessageDeflate: false, maxPayload: 16384 })

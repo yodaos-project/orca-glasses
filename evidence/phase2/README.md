@@ -1,5 +1,7 @@
 # RG conversation and reply tests · 0.2.0
 
+This report records the [original 0.2.0 layout](../../README.md#hardware-results) at revision `a17b033`. The current HUD opens chats directly and has separate [Ink screenshots](../../README.md#pair-and-navigate).
+
 On 21 December 2026 a Rokid Glasses debug page sent **one confirmed synthetic message** to a private fixture over USB. The fixture returned a scripted answer on refresh. No real bot, assistant, user conversation, pairing record or microphone was involved.
 
 [Project overview](../../README.md) · [Offline results](offline.txt) · [Device trace](rg.txt) · [Build digests](SHA256SUMS) · [Earlier desktop pairing test](../README.md)
@@ -42,7 +44,7 @@ Optical scanning, real desktop history and sending, live ASR, physical gestures,
 Use an authorized, idle RG on a Mac with `adb`, Python 3 and Pillow. Complete [local verification](../../README.md#build-the-aix-package) first. Use a short checkout path for the private Unix socket. This opt-in test temporarily enables developer mode, reloads widgets, launches a debug page, injects keys and saves screenshots marked SIM. Keep the device idle and connected until cleanup finishes.
 
 1. Inspect `adb devices -l` locally. Connect only one USB device with `product:glasses` and `model:RG_glasses`. Keep its serial private. Check that the launcher is foregrounded, developer mode is off, widgets are ready and no dynamic widgets, recordings or reverse mappings are active.
-2. Substitute its numeric `transport_id` for `1` below. The [harness](../../scripts/rg_sim.py) uses a private fixture and requires no Orca listener, live pairing or spoken input.
+2. Substitute its numeric `transport_id` for `1` below. The [harness](../../scripts/rg_sim.py) uses a private fixture and requires no Orca listener, live pairing or spoken input. The simplified controls now take 21 key events. The trace above retains the 23 events from the original hardware run.
 
 ```sh
 npm run test:rg:sim -- --transport 1 --simulate

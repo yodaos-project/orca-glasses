@@ -114,10 +114,15 @@ class Device:
             self.adb("shell", "input", "keyevent", str(key))
             time.sleep(.45)
 
-        # Phase 2 hosts expose list refresh as the second Bot action.
-        refresh = [66, 20, 66] if "-menu-" in trace[-1] else [66]
-        for key in [20, 20, 20, 20, 19, *refresh]:
+        for key in [20, 20, 20, 20, 19]:
             press(key)
+        if "-chats-" in trace[-1]:
+            for _ in range(4):
+                if "-refresh-" in self.events()[-1]:
+                    break
+                press(19)
+            require("-refresh-" in self.events()[-1], "Refresh not selected, no Enter sent")
+        press(66)
         time.sleep(1)
         refreshed = self.events()
         print("Refresh", refreshed[-9:], flush=True)

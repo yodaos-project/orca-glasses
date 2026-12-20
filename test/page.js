@@ -34,7 +34,7 @@ test('camera permission error, retry, no capture on show or after hide', async t
   })
   assert.equal(calls, 0)
   await hud.scan()
-  assert.equal(hud.data.title, '相机未授权')
+  assert.equal(hud.data.notice, '相机未授权')
   assert.ok(!JSON.stringify(hud.data).includes('internal data'))
   hud.press('Enter')
   await Promise.resolve()
@@ -98,7 +98,7 @@ test('four visible rows, navigation bounds, refresh and disconnect', () => {
   hud.renderRows()
   assert.equal(hud.data.rows[0].tag, '暂停  +3')
   assert.equal(hud.data.rows.length, 4)
-  assert.equal(hud.data.subtitle, 'Needs You   3')
+  assert.equal(hud.data.label, 'Needs You  3')
   for (let i = 0; i < 12; i++) hud.press('ArrowDown')
   assert.equal(hud.data.rows[3].name, '助手7')
   assert.equal(hud.data.rows[3].focus, 'selected')
@@ -108,7 +108,7 @@ test('four visible rows, navigation bounds, refresh and disconnect', () => {
   assert.equal(refresh, 1)
   hud.snapshot.listing.rows = []
   hud.renderRows()
-  assert.equal(hud.data.title, '暂无 Bot')
+  assert.equal(hud.data.notice, '暂无 Bot')
   assert.ok(hud.press('Backspace'))
   assert.equal(hud.snapshot, null)
   assert.equal(closed, 1)
@@ -125,4 +125,41 @@ test('hide invalidates pending state and clears any bot data', () => {
   assert.equal(hud.data.rows.length, 0)
   hud.onUnload()
   assert.equal(closed, 1)
+})
+
+test('tap a bot to read its chats, select refresh above the first row without opening a chat', () => {
+  const hud = page()
+  const rows = Array.from({ length: 5 }, (_, i) => ({ name: 'Bot ' + i }))
+  let refresh = 0, selected
+  hud.mode = 'online'
+  hud.client = {
+    refresh() { refresh++ },
+    chats(bot) { selected = bot; return true },
+    leaveChat() {}, leaveBot() {}, close() {}
+  }
+  hud.snapshot = { status: { structured: true }, listing: { enabled: true, rows, total: 0 } }
+  hud.renderRows()
+  assert.equal(hud.data.label, '')
+  hud.press('ArrowUp')
+  hud.press('ArrowUp')
+  assert.equal(hud.data.rows.length, 4)
+  assert.equal(hud.data.rows[0].name, '刷新列表')
+  assert.equal(hud.data.rows[0].focus, 'selected')
+  assert.equal(refresh, 0)
+  hud.press('Enter')
+  assert.equal(refresh, 1)
+  assert.equal(selected, undefined)
+  hud.renderRows()
+  assert.equal(hud.data.rows[0].name, 'Bot 0')
+  hud.press('ArrowUp')
+  hud.press('ArrowDown')
+  hud.press('ArrowDown')
+  hud.press('Enter')
+  assert.equal(selected, rows[1])
+  assert.equal(hud.data.notice, '正在读取对话')
+  hud.reader.update({ state: 'chats', chats: [] })
+  hud.press('Backspace')
+  assert.equal(hud.data.rows[1].focus, 'selected')
+  hud.press('Backspace')
+  assert.equal(hud.data.label, '已断开')
 })

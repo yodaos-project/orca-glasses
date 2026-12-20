@@ -133,9 +133,9 @@ function fixture(t, options = {}) {
   function press(...codes) {
     for (const code of codes) page.onKeyUp({ code, preventDefault() {} })
   }
-  press(enter, enter, enter)
+  press(enter, enter)
   const record = () => { press(enter, down, enter); return recognizers.at(-1) }
-  const view = () => page.data.lines.map(row => row.text).join('')
+  const view = () => page.data.notice || page.data.lines.map(row => row.text).join('')
   return { page, press, record, view, writes, reads, recognizers }
 }
 
@@ -158,7 +158,7 @@ test('previous and next history windows, refresh and Back keep the same destinat
 
 for (const mode of ['empty', 'unsupported']) test(mode + ' chat response displays a safe empty state', t => {
   const { page, writes } = fixture(t, { [mode]: true })
-  assert.match(page.data.title, /暂无|无法读取/)
+  assert.match(page.data.notice, /暂无|无法读取/)
   assert.equal(writes.length, 0)
 })
 
@@ -215,6 +215,7 @@ test('switching chats cancels ASR and archived chats cannot start ASR', t => {
   press(enter, down, enter)
   assert.ok(run.aborted)
   assert.equal(recognizers.length, 1)
+  assert.match(page.data.subtitle, /只读/)
   assert.match(page.data.title, /行程草案/)
   assert.doesNotMatch(JSON.stringify(page.data), /private/)
   assert.equal(writes.length, 0)
@@ -269,4 +270,13 @@ test('Ink numeric timer handle is never cleared before assignment', t => {
     run.onend()
     assert.equal(view(), '定时器回归')
   } finally { globalThis.clearTimeout = saved }
+})
+
+test('a short overflow is balanced across pages without losing punctuation or text', () => {
+  const text = '字'.repeat(19) + '，' + '词'.repeat(75) + '。'
+  const pages = pagesOf(text)
+  assert.equal(pages.length, 2)
+  assert.equal(pages[0].length, pages[1].length)
+  assert.ok(pages.flat().every(row => !/^[，。]/.test(row.text)))
+  assert.equal(pages.flat().map(row => row.text).join(''), text)
 })

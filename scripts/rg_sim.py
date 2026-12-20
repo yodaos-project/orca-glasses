@@ -56,10 +56,10 @@ class Simulator(Device):
         self.capture("bots")
         enter, up, down, back = 66, 19, 20, 4
         for action in [
-            enter, enter, "chats", enter, "history", down, "continued", up, up, "user", down,
+            enter, "chats", enter, "history", down, "continued", up, up, "user", down,
             enter, down, enter, "voice", enter, "review", down, "review-end",
             enter, down, "confirm", enter, "receipt", enter, "reply",
-            back, back, enter, down, enter, back, "disconnected"
+            back, back, up, enter, back, "disconnected"
         ]:
             if isinstance(action, int):
                 self.press(action)
@@ -68,7 +68,7 @@ class Simulator(Device):
         self.press(back)  # Exit our own disconnected page, do not leave it on the host stack.
         keys = sum(s.startswith("key-") for s in self.events())
         print("Injected keys", keys, flush=True)
-        require(keys == 23, "Key count changed")
+        require(keys == 21, "Key count changed")
 
     def run_fixture(self):
         self.frames = {}

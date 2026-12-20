@@ -85,6 +85,6 @@ export default {
     hud.renderRows.call(this)
     const { listing, status } = this.snapshot
     trace('online-' + status.version + '-v' + status.protocolVersion + '-bots' +
-      listing.rows.length + '-needs' + listing.total + '-row' + (this.index + 1) + (status.structured && listing.rows.length ? '-menu' : ''))
+      listing.rows.length + '-needs' + listing.total + '-row' + (this.index + 1) + (status.structured && listing.rows.length ? (this.index < 0 ? '-refresh' : '-chats') : ''))
   }
 }
