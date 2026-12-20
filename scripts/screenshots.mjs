@@ -3,7 +3,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { SyntheticSpeech, previous, spoken, answer } from '../test/synthetic.js'
+import { SyntheticSpeech } from '../test/synthetic.js'
+
+// The gallery uses an English fixture at the recognition boundary. The
+// recognizer in the actual app stays on Mandarin and never translates speech.
+const previous = 'Friday’s demo starts at 10. First, show how to pair the glasses and open a chat.\n' +
+  'Next, dictate and review a reply. Save the last five minutes for questions from the audience.'
+const spoken = 'Turn the demo plan into a checklist. Start with a rehearsal at nine and pack a spare charger. ' +
+  'Include a backup plan in case the connection drops. Leave five minutes for questions at the end.'
+const answer = '1. Rehearse at 9.\n2. Pack a spare charger.\n3. Keep an offline demo ready.\n4. Save five minutes for questions.'
 
 const file = readFileSync('dist/orca-glasses.ink', 'utf8')
 const setup = file.match(/<script setup>([\s\S]*?)<\/script>/)[1]
@@ -18,7 +26,9 @@ function press(...keys) {
   for (const code of keys) page.onKeyUp({ code, preventDefault() {} })
 }
 
-globalThis.SpeechRecognition = SyntheticSpeech
+globalThis.SpeechRecognition = class extends SyntheticSpeech {
+  transcript = spoken
+}
 page.setData = patch => Object.assign(page.data, patch)
 page.onLoad()
 page.onShow()
@@ -31,12 +41,12 @@ page.progress('auth')
 capture('authenticate')
 
 const chats = [
-  { name: '周五演示', writable: true },
-  { name: '展台设计', writable: true },
-  { name: '行程草案', closed: true }
+  { name: 'Friday demo', writable: true },
+  { name: 'Booth design', writable: true },
+  { name: 'Travel plans', closed: true }
 ]
 const messages = [
-  { role: 'user', text: '请回顾上次的演示计划。' },
+  { role: 'user', text: 'What’s on the agenda for Friday?' },
   { role: 'assistant', text: previous }
 ]
 const update = event => page.reader.update(event)
@@ -58,8 +68,8 @@ page.client = {
 page.snapshot = {
   status: { structured: true },
   listing: { enabled: true, total: 3, rows: [
-    { name: '项目助手', count: 2 }, { name: '设计评审', count: 1 },
-    { name: '发布日志' }, { name: '构建监控', paused: true }
+    { name: 'Atlas', count: 2 }, { name: 'Design review', count: 1 },
+    { name: 'Release notes' }, { name: 'Build monitor', paused: true }
   ] }
 }
 page.mode = 'online'
@@ -75,6 +85,7 @@ press(enter)
 capture('history')
 press(down)
 capture('continued')
+assert.equal(page.data.tip, '2/2')
 press(up, up)
 capture('user')
 press(down, enter)
@@ -87,6 +98,7 @@ press(enter)
 capture('review')
 press(down)
 capture('review-end')
+assert.equal(page.data.tip, '2/2')
 press(enter)
 capture('safe', true)
 press(down)

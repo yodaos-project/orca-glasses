@@ -24,18 +24,18 @@ export function dictate(onState, onFinish) {
   function failed(event) {
     const code = event?.error || event?.name
     finish(['NotAllowedError', 'not-allowed', 'service-not-allowed'].includes(code)
-      ? '未获麦克风授权' : code === 'no-speech' ? '未识别到语音' : '语音识别不可用')
+      ? 'Microphone access denied' : code === 'no-speech' ? 'No speech detected' : 'Dictation unavailable')
   }
   function deadline(ms) {
     if (timer != null) clearTimeout(timer)
-    timer = setTimeout(() => finish('语音识别超时'), ms)
+    timer = setTimeout(() => finish('Dictation timed out'), ms)
   }
   const controls = {
     cancel: cleanup,
     stop() {
       if (!active || finishing) return
       finishing = true
-      onState('正在识别', 'ending')
+      onState('Finishing dictation', 'ending')
       deadline(8000)
       try { recognition.stop() } catch (e) { failed(e) }
     }
@@ -46,13 +46,13 @@ export function dictate(onState, onFinish) {
     recognition.interimResults = false
     recognition.continuous = false
     recognition.maxAlternatives = 1
-    recognition.onstart = () => { if (active && !finishing) onState('请说中文', 'listening') }
+    recognition.onstart = () => { if (active && !finishing) onState('Listening', 'listening') }
     recognition.onresult = event => {
       if (!active) return
       // Ink exposes cumulative results. Never append the same hypothesis twice.
       const results = event.results
       final = ''
-      if (!Number.isSafeInteger(results?.length) || results.length > 64) return finish('识别结果无效')
+      if (!Number.isSafeInteger(results?.length) || results.length > 64) return finish('Invalid transcript')
       for (let i = 0; i < results.length; i++) {
         const row = results[i]
         const part = row?.[0]?.transcript
@@ -61,17 +61,17 @@ export function dictate(onState, onFinish) {
           return
         }
         final += part
-        if (final.length > 2048) return finish('内容过长，请分段重录')
+        if (final.length > 2048) return finish('Try a shorter message')
       }
     }
     recognition.onend = () => {
       if (!active) return
       const text = draftText(final)
       if (text) finish(null, text)
-      else finish('没有可用的识别结果')
+      else finish('No transcript available')
     }
     recognition.onerror = failed
-    recognition.onnomatch = () => finish('未识别到语音')
+    recognition.onnomatch = () => finish('No speech detected')
     deadline(30000)
     recognition.start()
   } catch (e) { failed(e) }

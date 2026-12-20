@@ -2,32 +2,43 @@ import { dictate } from './speech.js'
 
 const roles = { assistant: 'bot', user: 'person', system: 'alert' }
 const receipts = {
-  accepted: '主机已接受',
-  refused: '主机已拒绝',
-  queued: '主机已排队',
-  recorded: '主机有记录 · 请核对',
-  unknown: '结果未知 · 请勿重发'
+  accepted: 'Message accepted',
+  refused: 'Message declined',
+  queued: 'Message queued',
+  recorded: 'Message on record',
+  unknown: 'Delivery unknown'
 }
 
-// Keep line breaks for display only. Balance the last pages so a long
-// message doesn't need a whole extra screen for one or two characters.
+// Conservative advance estimates in em for 21 px Ink type. CJK uses one
+// full cell, Latin words share the row. Never modify the original draft.
+function advance(c) {
+  if (!/^[\x20-\x7e]$/.test(c)) return 1
+  if (/[MW@%]/.test(c)) return 1.05
+  if (/[mw]/.test(c)) return 0.9
+  if (/[ ilI.,:;!|\x27\x60]/.test(c)) return 0.35
+  if (/[ftjr]/.test(c)) return 0.42
+  return /[A-Z+#&]/.test(c) ? 0.8 : 0.59
+}
+
 export function pagesOf(text) {
   const lines = []
   for (const paragraph of text.split('\n')) {
     const chars = Array.from(paragraph)
     let start = 0
-    while (chars.length - start > 19) {
-      let end = start + 19
-      // Prefer a nearby pause, then avoid leading punctuation on the next row.
-      for (let i = end; i >= start + 8; i--) {
-        if (/[。！？；]/.test(chars[i - 1])) { end = i; break }
-        if (end === start + 19 && /[，、\s]/.test(chars[i - 1])) end = i
+    do {
+      let width = 0, end = start, pause = start
+      while (end < chars.length && width + advance(chars[end]) <= 19) {
+        width += advance(chars[end++])
+        if (/[\s。！？；，、]/.test(chars[end - 1])) pause = end
       }
-      while (end > start + 8 && /[。！？；，、,.!?：:）】”]/.test(chars[end])) end--
+      if (end < chars.length) {
+        // Break between words. A single long word may span more than one row.
+        if (pause > start && (pause - start >= 8 || /^[\x21-\x7e]$/.test(chars[end]))) end = pause
+        while (end > start + 1 && /[。！？；，、,.!?：:）】”]/.test(chars[end])) end--
+      }
       lines.push(chars.slice(start, end).join(''))
       start = end
-    }
-    lines.push(chars.slice(start).join(''))
+    } while (start < chars.length)
   }
   const pages = []
   let start = 0
@@ -43,9 +54,9 @@ export function pagesOf(text) {
 const within = (n, count) => Math.max(0, Math.min(count - 1, n))
 const position = (index, count) => (index + 1) + '/' + count
 // Keep a stable position for ambiguous or clipped names at the send prompt.
-function destination(rows, index) {
+function destination(rows, index, width) {
   const name = rows[index].name
-  return Array.from(name).length > 9 || rows.some((row, i) => i !== index && row.name === name)
+  return Array.from(name).reduce((em, c) => em + advance(c), 0) > width || rows.some((row, i) => i !== index && row.name === name)
     ? (index + 1) + ' · ' + name : name
 }
 
@@ -59,7 +70,7 @@ export function listRows(rows, index) {
 
 export function listView(rows) {
   const selected = rows.findIndex(row => row.focus === 'selected')
-  return { rows, showingList: selected >= 0, focusY: Math.max(0, selected) * 54 }
+  return { rows, showingList: selected >= 0, focusY: Math.max(0, selected) * 56 }
 }
 
 // A reader belongs to a single foreground connection. It never accepts method
@@ -67,10 +78,10 @@ export function listView(rows) {
 export function createReader(page) {
   const client = page.client
   const bot = page.snapshot.listing.rows[page.index]
-  const botName = destination(page.snapshot.listing.rows, page.index)
+  const botName = destination(page.snapshot.listing.rows, page.index, 8)
   let active = true, mode, choices, selection, chats, chatIndex = 0, chat, checkpoint
   let cursors = [], pending, message, sheets, sheet, voice, draft
-  const target = () => destination(chats, chatIndex)
+  const target = () => destination(chats, chatIndex, 8.5)
   const current = () => active && page.visible && page.client === client
 
   function cancelVoice() {
@@ -94,7 +105,7 @@ export function createReader(page) {
 
   function show(view) {
     page.setData({
-      label: botName, title: chat ? target() : '对话', header: chat ? 'chat' : 'chats', badge: 'bot',
+      label: botName, title: chat ? target() : 'Chats', header: chat ? 'chat' : 'chats', badge: 'bot',
       glyph: 'chat', effect: 'still', subtitle: '', tip: '', notice: '', caption: '', shortcut: '',
       rows: [], lines: [], showingList: false, showingText: false, back: 'back',
       ...view
@@ -114,11 +125,11 @@ export function createReader(page) {
 
   function wait(text) {
     mode = 'waiting'
-    show({ notice: text, effect: 'busy', action: '', back: 'power' })
+    show({ notice: text, effect: 'busy', glyph: 'spinner', action: '', back: 'power' })
   }
 
   function loadChats() {
-    wait('正在读取对话')
+    wait('Loading chats')
     if (!client.chats(bot)) unavailable()
   }
 
@@ -129,11 +140,11 @@ export function createReader(page) {
     cursors = []
     mode = 'chats'
     if (!chats.length) {
-      show({ notice: '暂无对话', subtitle: '请先在桌面创建对话', action: 'refresh' })
+      show({ notice: 'No chats yet', subtitle: 'Start a chat in Orca on your computer.', action: 'refresh' })
       return
     }
     show({
-      title: '对话', subtitle: position(chatIndex, chats.length),
+      title: 'Chats', subtitle: position(chatIndex, chats.length),
       ...listView(listRows(chats, chatIndex)), action: 'enter'
     })
   }
@@ -142,13 +153,13 @@ export function createReader(page) {
     cancelVoice()
     choices = sheets = checkpoint = null
     pending = { path, edge }
-    wait('正在读取记录')
+    wait('Loading messages')
     if (!client.history(chat, path[path.length - 1])) unavailable()
   }
 
   function unavailable() {
     mode = 'unavailable'
-    show({ notice: '无法读取' + (chat ? '记录' : '对话'), subtitle: '主机不支持或对话已变化', glyph: 'alert', action: 'refresh', caption: '重试' })
+    show({ notice: chat ? 'Messages unavailable' : 'Chats unavailable', subtitle: 'Check this chat on your desktop.', glyph: 'alert', action: 'refresh', caption: 'Retry' })
   }
 
   function drawText(role, label, action, back = 'back') {
@@ -164,17 +175,17 @@ export function createReader(page) {
     mode = 'history'
     const messages = checkpoint.messages
     const role = messages.length ? roles[messages[message].role] : 'chat'
-    const labels = []
-    if (cursors.length) labels.push('较早')
-    else if (messages.length && message === messages.length - 1) labels.push('最新')
-    if (!checkpoint.fence) labels.push('只读')
+    const labels = messages.length ? [{ bot: 'Assistant', person: 'You', alert: 'System' }[role]] : []
+    if (cursors.length) labels.push('Earlier')
+    else if (messages.length && message === messages.length - 1) labels.push('Latest')
+    if (!checkpoint.fence) labels.push('Read-only')
     drawText(role, labels.join(' · '), checkpoint.fence ? 'more' : 'refresh')
   }
 
   function selectMessage(index, lastSheet = false) {
     message = index
     const item = checkpoint.messages[index]
-    sheets = pagesOf(item?.text || (checkpoint.older ? '此段没有文字，向上翻更早记录' : '暂无文字记录'))
+    sheets = pagesOf(item?.text || (checkpoint.older ? 'No text here. Swipe up for older messages.' : 'No messages yet.'))
     sheet = lastSheet ? sheets.length - 1 : 0
     drawMessage()
   }
@@ -188,14 +199,14 @@ export function createReader(page) {
     if (next >= 0 && next < checkpoint.messages.length) return selectMessage(next, delta < 0)
     if (delta < 0 && checkpoint.older) return loadHistory([...cursors, checkpoint.older], 'older')
     if (delta > 0 && cursors.length) return loadHistory(cursors.slice(0, -1), 'newer')
-    page.setData({ tip: delta < 0 ? '已到最早' : '已到末页' })
+    page.setData({ tip: delta < 0 ? 'Start of chat' : 'End of chat' })
   }
 
   function actions() {
     if (!checkpoint.fence) return loadHistory()
     menu(target(), [
-      { name: '刷新', icon: 'refresh', run: () => loadHistory() },
-      { name: '语音回复', icon: 'mic', run: record }
+      { name: 'Refresh', icon: 'refresh', run: () => loadHistory() },
+      { name: 'Dictate', icon: 'mic', run: record }
     ])
   }
 
@@ -210,16 +221,17 @@ export function createReader(page) {
     function state(text, phase) {
       if (!valid()) return
       const ending = phase === 'ending'
-      show({ notice: text, glyph: 'mic', effect: phase === 'listening' ? 'listen' : 'busy',
-        action: ending ? '' : 'stop', caption: ending ? '' : '结束', back: 'close' })
+      show({ notice: text, subtitle: phase === 'listening' ? 'Mandarin' : '',
+        glyph: phase === 'listening' ? 'mic' : 'spinner', effect: phase === 'listening' ? 'listen' : 'busy',
+        action: ending ? '' : 'stop', caption: ending ? '' : 'Stop', back: 'close' })
     }
-    state('打开麦克风', 'opening')
+    state('Starting dictation', 'opening')
     run.capture = dictate(state, (error, text) => {
       if (!valid()) return
       voice = null
       if (error) {
         mode = 'voiceError'
-        show({ notice: error, glyph: 'alert', subtitle: '未发送', action: 'mic', caption: '重录' })
+        show({ notice: error, glyph: 'alert', subtitle: 'Not sent', action: 'mic', caption: 'Try again' })
         return
       }
       draft = { checkpoint, chat, text }
@@ -231,7 +243,7 @@ export function createReader(page) {
 
   function review() {
     mode = 'review'
-    drawText('pencil', '未发送', sheet + 1 === sheets.length ? 'next' : 'more', 'close')
+    drawText('pencil', 'Draft · Not sent', sheet + 1 === sheets.length ? 'next' : 'more', 'close')
   }
 
   function discard() {
@@ -242,20 +254,20 @@ export function createReader(page) {
   function confirm() {
     const reviewed = draft
     const options = [
-      { name: '核对', icon: 'pencil', run: review },
-      { name: '确认发送', icon: 'send', run() {
+      { name: 'Review draft', icon: 'pencil', run: review },
+      { name: 'Send message', icon: 'send', run() {
         if (!current() || mode !== 'menu' || !reviewed || reviewed !== draft ||
             reviewed.chat !== chat || reviewed.checkpoint !== checkpoint || sheet + 1 !== sheets.length) return
         mode = 'sending'
         draft = choices = sheets = pending = null
-        show({ notice: '发送中', glyph: 'send', effect: 'flight', action: '', back: '' })
+        show({ notice: 'Sending', glyph: 'send', effect: 'flight', action: '', back: '' })
         if (!client.send(checkpoint, reviewed.text)) {
           mode = 'receipt'
-          show({ notice: '未能发出', glyph: 'alert', action: 'refresh' })
+          show({ notice: 'Message not sent', glyph: 'alert', action: 'refresh' })
         }
       } },
-      { name: '重录', icon: 'mic', run: record },
-      { name: '丢弃', icon: 'trash', run: discard }
+      { name: 'Dictate again', icon: 'mic', run: record },
+      { name: 'Discard draft', icon: 'trash', run: discard }
     ]
     if (sheet + 1 < sheets.length) options.splice(1, 1)
     menu(target(), options)
@@ -266,7 +278,7 @@ export function createReader(page) {
     if (event.state === 'unavailable') return unavailable()
     if (event.state === 'chats') {
       chats = event.chats.map(row => Object.assign(row, {
-        tag: row.closed ? '已关闭' : !row.writable ? '只读' : '',
+        tag: row.closed ? 'Closed' : !row.writable ? 'Read-only' : '',
         icon: row.closed || !row.writable ? 'lock' : row.home ? 'home' : 'chat'
       }))
       chatIndex = within(chatIndex, chats.length)
@@ -283,7 +295,9 @@ export function createReader(page) {
       mode = 'receipt'
       checkpoint = null
       const accepted = event.result === 'accepted'
+      const uncertain = event.result === 'unknown' || event.result === 'recorded'
       show({ notice: receipts[event.result], action: 'refresh', effect: accepted ? 'success' : 'still',
+        subtitle: uncertain ? 'Check Orca on desktop. Do not resend.' : '',
         glyph: accepted ? 'check' : event.result === 'queued' ? 'wait' : 'alert' })
     }
   }

@@ -15,7 +15,7 @@ const sequence = [
 
 export function renderMotion(dir, file, setup, screens) {
   const states = sequence.map(([name, delay]) => {
-    const { icons, bars, ...display } = JSON.parse(screens.get(name))
+    const { icons, dots, ...display } = JSON.parse(screens.get(name))
     return { display, delay: delay * scale }
   })
   const replay = `

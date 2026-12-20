@@ -2,7 +2,7 @@
 
 Read an Orca chat on **Rokid Glasses**. Dictate a reply in Mandarin, check the text and tap to send.
 
-An independent, experimental AIUI client for the 480 × 352 monochrome HUD.
+An independent, experimental AIUI client for the 480 × 352 monochrome HUD. The interface is in English. Bot names, chat titles and messages stay in their original language.
 
 [Quick start](#quick-start) · [Build](#build-the-aix-package) · [Hardware results](#hardware-results)
 
@@ -13,7 +13,7 @@ An independent, experimental AIUI client for the 480 × 352 monochrome HUD.
   </picture>
 </p>
 
-*Ink preview with fictional conversations and simulated speech. [See the hardware tests](evidence/phase2/README.md).*
+*Ink preview with fictional chats and a simulated English draft. Live dictation is configured for Mandarin. [See the hardware tests](evidence/phase2/README.md).*
 
 ## Pair and navigate
 
@@ -27,31 +27,31 @@ Open **Settings → Mobile** on a trusted Orca desktop. Choose a local direct co
 Read the controls along the bottom edge. **One ring** means tap, **two rings** mean double tap and **chevrons** indicate swipe. The adjacent icon shows what the gesture does. The corresponding keys are **Enter**, **Backspace** and **Up / Down**.
 
 <p>
-  <a href="docs/screens/bots.png"><img src="docs/screens/bots.png" width="376" alt="Bot list with the project assistant selected and three items needing attention"></a>
+  <a href="docs/screens/bots.png"><img src="docs/screens/bots.png" width="376" alt="Bot list with Atlas selected and three items needing attention"></a>
   <a href="docs/screens/history.png"><img src="docs/screens/history.png" width="376" alt="Latest assistant message in the Friday demo chat, page one of two"></a>
 </p>
 
-- **Choose a bot.** The bell counts items that need attention. Tap to see the selected bot’s chats. Move up from the first bot to select **刷新列表** (refresh). Double tap on the bot list to disconnect.
-- **Read a chat.** Start at the newest message. Move up for earlier pages and down for later ones. Tap the three dots and choose **刷新** to check for a reply. In a read-only chat, tap to refresh directly.
+- **Choose a bot.** The **Needs you** badge totals the items that need attention. Each bot has its own count. Tap to see the selected bot’s chats. Move up from the first bot to select **Refresh**. Double tap on the bot list to disconnect.
+- **Read a chat.** Start at the newest message. Move up for earlier pages and down for later ones. Tap the three dots and choose **Refresh** to check for a reply. In a read-only chat, tap to refresh directly.
 - **Go back.** Double tap to return to the chat list. During a pending read, going back disconnects. Hiding or closing the app ends the session.
 
 The reader shows user, assistant and system text. It marks images and shortened messages, skips tool activity and never marks a chat as read. Hosts without structured sessions offer list refresh only.
 
 ## Dictate a reply
 
-**Speak.** Open the chat menu and choose the microphone (**语音回复**). Speak Mandarin. The moving bars indicate that recognition is active. They do not measure audio levels. Tap the stop square to finish or double tap to cancel.
+**Speak.** Open the chat menu and choose **Dictate**. Speak Mandarin when you see **Listening**. The nine animated dots show that dictation is active. They don’t measure audio levels. Tap the stop square to finish or double tap to cancel.
 
 <p>
   <a href="docs/screens/voice.png"><img src="docs/screens/voice.png" width="376" alt="Mandarin voice input with controls to stop or cancel"></a>
   <a href="docs/screens/review.png"><img src="docs/screens/review.png" width="376" alt="Unsent transcript with chat and bot names visible"></a>
 </p>
 
-**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Double tap to discard it, or tap and choose **重录** to start over.
+**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Double tap to discard it, or tap and choose **Dictate again** to start over.
 
-**Send.** Tap on the last page. The menu opens on **核对** (review). Move down to **确认发送** and tap to send. A real bot may act on the message. After the receipt appears, tap to refresh.
+**Send.** Tap on the last page. The menu opens on **Review draft**. Move down to **Send message** and tap to send. A real bot may act on the message. After the receipt appears, tap to refresh.
 
 <p>
-  <a href="docs/screens/confirm.png"><img src="docs/screens/confirm.png" width="376" alt="Confirm send explicitly selected below keep reviewing"></a>
+  <a href="docs/screens/confirm.png"><img src="docs/screens/confirm.png" width="376" alt="Send message selected below Review draft"></a>
   <a href="docs/screens/reply.png"><img src="docs/screens/reply.png" width="376" alt="The refreshed conversation shows the latest assistant reply"></a>
 </p>
 
@@ -71,12 +71,12 @@ An accepted or queued message may still be waiting for a reply. If delivery is u
 </p>
 
 <p>
-  <a href="docs/screens/user.png"><img src="docs/screens/user.png" width="376" alt="An earlier user message asking for the previous demo plan"></a>
+  <a href="docs/screens/user.png"><img src="docs/screens/user.png" width="376" alt="An earlier user message asking about Friday’s agenda"></a>
   <a href="docs/screens/continued.png"><img src="docs/screens/continued.png" width="376" alt="Second page of the original assistant message"></a>
 </p>
 
 <p>
-  <a href="docs/screens/actions.png"><img src="docs/screens/actions.png" width="376" alt="Voice reply selected below the default refresh action"></a>
+  <a href="docs/screens/actions.png"><img src="docs/screens/actions.png" width="376" alt="Dictate selected below Refresh"></a>
   <a href="docs/screens/review-end.png"><img src="docs/screens/review-end.png" width="376" alt="Last page of the transcript with a prompt to continue"></a>
 </p>
 
@@ -101,7 +101,7 @@ npm ci --no-audit --no-fund
 npm test
 ```
 
-Expect **61 passed, 0 failed**. The suite covers encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
+Expect **66 passed, 0 failed**. The suite covers encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
 
 ## Build the AIX package
 
@@ -139,6 +139,8 @@ Keep invitations, conversations and raw logs out of issue reports. The app keeps
 
 ## How it works
 
+The HUD adapts [Orca Mobile’s type and spacing](https://github.com/stablyai/orca/tree/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/mobile/src/ui/theme) to a single green channel. Initials stand in for bot avatars. [Short transitions](https://github.com/stablyai/orca/blob/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/mobile/src/ui/motion/motion-tokens.ts) move the selection while message text stays still.
+
 - [The page](src/page.js) handles the foreground session and [Ink layout](app/pages/home.ink). [The reader](src/reader.js) keeps each [speech draft](src/speech.js) tied to one bot, chat and history checkpoint.
 - [The protocol adapter](src/protocol.js) pins the desktop key from the Mobile invitation. It requires secure randomness and E2EE v2 over WebSocket. [The client](src/client.js) negotiates capabilities, reads status and lists bots. Browsing uses `bots.chatTree` and `agentSession.history`.
 - [A confirmed send](src/sessions.js) uses `agentSession.send` with one operation ID, payload fingerprint and runtime fence. After an ambiguous response, a supporting host can receive one `agentSession.sendRecorded` query for that ID. The app never creates a chat, approves requests or drives a terminal.
@@ -149,7 +151,7 @@ Keep invitations, conversations and raw logs out of issue reports. The app keeps
 | --- | --- |
 | [Pairing and discovery](evidence/README.md) | The original build read an in-memory QR image, authenticated over USB via `adb reverse` and matched all eight bots on Orca Desktop 1.4.313. |
 | [History and replies](evidence/phase2/README.md) | An earlier layout ran with simulated speech and an isolated host. It accepted one confirmed write, displayed a scripted reply and disconnected. |
-| Current layout | The new icons and motion were rendered in desktop Ink. The packed page passed the offline test. Device performance and physical gestures remain unverified. |
+| Current layout | The English UI and animations were rendered in desktop Ink. The packed page passed the offline test. Device performance and physical gestures remain unverified. |
 
 <details>
 <summary>Earlier RG captures · simulated history and confirmation</summary>

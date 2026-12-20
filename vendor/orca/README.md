@@ -4,6 +4,7 @@ These files come from [stablyai/orca v1.4.313](https://github.com/stablyai/orca/
 
 | Local files | Pinned upstream source | Use |
 | --- | --- | --- |
+| mark.js | [resources/logo.svg](https://github.com/stablyai/orca/blob/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/resources/logo.svg) | Orca mark for the paired service. The group translation is folded into the viewBox. Ink supplies the monochrome tint. |
 | mobile-e2ee-v2-contract.ts, mobile-e2ee-v2-framing.ts, paired-e2ee-primitives.ts, paired-e2ee-v2-client-session.ts, paired-e2ee-v2-key-schedule.ts | src/shared/remote-runtime/e2ee/ | Unmodified protocol and type sources |
 | base64-byte-codec.ts | mobile/src/transport/encryption/ | Unmodified mobile codec |
 | mobile-e2ee-v2-fixtures.ts, node/*.ts | src/shared/remote-runtime/e2ee/ | Unmodified test fixture and desktop primitives |

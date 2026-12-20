@@ -7,22 +7,27 @@ export default createPage()
   <view class="hud">
     <view class="line head">
       <view class="group heading">
-        <image class="icon" src="{{icons[header]}}"></image>
+        <image class="icon {{header}}" src="{{icons[header]}}"></image>
         <text class="subject">{{title}}</text>
         <text class="index" ink:if="{{showingList && subtitle}}">{{subtitle}}</text>
       </view>
-      <view class="group" ink:if="{{label}}">
-        <image class="small" ink:if="{{badge}}" src="{{icons[badge]}}"></image>
-        <text class="label">{{label}}</text>
+      <view class="group identity {{badge === 'attention' ? 'totals' : ''}}" ink:if="{{label}}">
+        <text class="label" ink:if="{{badge === 'attention'}}">Needs you</text>
+        <image class="small" ink:if="{{badge && badge !== 'attention'}}" src="{{icons[badge]}}"></image>
+        <text class="{{badge === 'attention' ? 'count' : 'label'}}">{{label}}</text>
       </view>
     </view>
 
     <view ink:if="{{showingList}}" class="body list">
       <image class="cursor" src="{{icons.focus}}" style="transform:translateY({{focusY}}px);"></image>
-      <view ink:for="{{rows}}" ink:key="number" class="group row {{item.focus}}">
-        <image class="icon" src="{{icons[item.icon]}}"></image>
+      <view ink:for="{{rows}}" ink:key="number" class="group row {{item.focus}} row-{{item.icon}}">
+        <view ink:if="{{item.initial}}" class="avatar">
+          <text class="initial">{{item.initial}}</text>
+        </view>
+        <image ink:if="{{!item.initial}}" class="icon" src="{{icons[item.icon]}}"></image>
         <text class="name">{{item.name}}</text>
         <text ink:if="{{item.tag}}" class="tag">{{item.tag}}</text>
+        <text ink:if="{{item.count}}" class="count">{{item.count}}</text>
         <image ink:if="{{item.focus}}" class="small arrow" src="{{icons.enter}}"></image>
       </view>
     </view>
@@ -31,7 +36,7 @@ export default createPage()
       <view class="line details">
         <view class="group">
           <image class="small" src="{{icons[role]}}"></image>
-          <text class="label">{{subtitle}}</text>
+          <text class="meta">{{subtitle}}</text>
         </view>
         <text class="index">{{tip}}</text>
       </view>
@@ -42,16 +47,16 @@ export default createPage()
     </view>
 
     <view ink:if="{{!showingList && !showingText}}" class="body center">
-      <view class="instrument {{effect}}">
-        <view ink:if="{{effect === 'listen'}}" class="wave">
-          <view ink:for="{{bars}}" ink:key="id" class="bar {{item.speed}}" style="height:{{item.h}}px;"></view>
-        </view>
-        <image class="dial" src="{{icons.dial}}"></image>
-        <image ink:if="{{effect === 'ready' || effect === 'sweep'}}" class="dial" src="{{icons.reticle}}"></image>
-        <image ink:if="{{effect === 'busy' || effect === 'flight' || effect === 'listen' || effect === 'success'}}" class="dial orbit" src="{{icons.orbit}}"></image>
-        <image ink:if="{{glyph}}" class="symbol" src="{{icons[glyph]}}"></image>
+      <view ink:if="{{effect === 'ready' || effect === 'sweep'}}" class="scan">
+        <image class="reticle" src="{{icons.reticle}}"></image>
+        <image ink:if="{{effect === 'ready'}}" class="qr" src="{{icons.code}}"></image>
         <image ink:if="{{effect === 'sweep'}}" class="beam" src="{{icons.beam}}"></image>
       </view>
+      <view ink:if="{{effect === 'listen'}}" class="meter">
+        <image class="mic" src="{{icons.mic}}"></image>
+        <view ink:for="{{dots}}" ink:key="id" class="dot {{item.speed}}"></view>
+      </view>
+      <image ink:if="{{glyph && effect !== 'ready' && effect !== 'listen'}}" class="symbol {{effect}}" src="{{icons[glyph]}}"></image>
       <text class="notice">{{notice}}</text>
       <text class="desc" ink:if="{{subtitle}}">{{subtitle}}</text>
     </view>
@@ -78,62 +83,65 @@ export default createPage()
 
 <style>
 .hud { --image-svg-tint:#00ff00; width:480px; height:352px; padding:12px 18px; box-sizing:border-box; background-color:#000000; display:flex; flex-direction:column; }
-.line, .group, .wave { display:flex; flex-direction:row; align-items:center; }
+.line, .group, .meter { display:flex; flex-direction:row; align-items:center; }
 .line { justify-content:space-between; }
-.group { gap:9px; }
-.head { height:42px; }
-.heading { flex:1; }
+.group { gap:8px; }
+.head { height:44px; }
+.heading { flex:1; min-width:0; max-width:252px; }
+.identity { flex-shrink:0; max-width:188px; }
+.totals { max-width:228px; }
 .icon, .small, .gesture { width:26px; height:26px; flex-shrink:0; }
+.orca { width:40px; height:26px; margin-right:4px; }
 .small, .gesture { width:22px; height:22px; }
 .small { opacity:0.84; }
 .gesture { opacity:0.64; }
-.subject, .label, .name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.subject { min-width:30px; max-width:215px; font-size:22px; line-height:30px; font-weight:500; color:#00ff00; }
-.index, .label, .tag, .muted { font-size:17px; line-height:24px; color:#00c500; }
+.subject, .label, .name, .tag { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.subject { min-width:32px; max-width:216px; font-size:24px; line-height:32px; font-weight:600; color:#00ff00; }
+.index, .label, .meta, .tag, .muted { font-size:17px; line-height:24px; color:#00c500; }
 .index { font-family:monospace; }
 .label { min-width:24px; max-width:155px; }
 .muted { color:#00ae00; }
-.body { display:flex; flex-direction:column; height:242px; }
-.list { position:relative; padding-top:14px; gap:4px; box-sizing:border-box; }
-.cursor { position:absolute; width:444px; height:50px; top:14px; left:0; transition:transform 155ms ease-out; }
-.row { height:50px; padding:0 14px; gap:13px; opacity:0.7; transition:opacity 160ms ease-out; }
-.name { flex:1; font-size:22px; line-height:32px; color:#00ff00; }
+.body { display:flex; flex-direction:column; height:240px; }
+.list { position:relative; padding-top:12px; gap:4px; box-sizing:border-box; }
+.cursor { position:absolute; width:444px; height:52px; top:12px; left:0; transition:transform 150ms ease-out; }
+.row { height:52px; padding:0 12px; gap:12px; opacity:0.82; transition:opacity 150ms ease-out; }
+.avatar { display:flex; justify-content:center; align-items:center; width:32px; height:32px; background-color:#003c00; border-radius:8px; }
+.initial { color:#00ff00; font-size:19px; line-height:26px; font-weight:600; }
+.name { flex:1; font-size:22px; line-height:30px; font-weight:500; color:#00ff00; }
+.row-pause { opacity:0.62; }
+.count { min-width:26px; height:26px; line-height:26px; text-align:center; font-size:17px; font-weight:600; padding:0 6px; border-radius:13px; color:#000000; background-color:#00e000; box-sizing:border-box; }
 .selected { opacity:1; }
+.selected .avatar { background-color:#006300; }
 .selected .tag { color:#00ff00; }
-.arrow { animation:focus 180ms ease-out 1 both; }
+.arrow { animation:focus 150ms ease-out 1 both; }
 .details { height:44px; }
-.track { height:2px; background-color:#003300; margin-bottom:10px; }
-.progress { height:2px; background-color:#00c600; transition:width 200ms ease-out; }
+.track { height:2px; background-color:#003300; margin-bottom:12px; }
+.progress { height:2px; background-color:#00c600; }
 .copy { height:34px; }
 .words { font-size:21px; line-height:32px; color:#00ff00; white-space:pre; }
-.center { align-items:center; justify-content:center; gap:7px; }
-.instrument { position:relative; width:144px; height:144px; }
-.dial, .symbol, .beam, .wave { position:absolute; }
-.dial { top:0; left:0; width:144px; height:144px; }
-.symbol { left:46px; top:46px; width:52px; height:52px; }
-.ready .symbol { opacity:0.94; }
-.beam { top:66px; left:9px; width:126px; height:12px; animation:sweep 1050ms ease-in-out infinite alternate both; }
-.busy .orbit, .flight .orbit { animation:spin 1750ms linear infinite; }
-.listen .orbit { animation:breathe 900ms ease-in-out infinite alternate both; }
-.flight .symbol { animation:launch 1000ms ease-in-out infinite both; }
-.success .symbol { animation:land 340ms ease-out 1 both; }
-.success .orbit { animation:settle 480ms ease-out 1 both; }
-.wave { left:-107px; top:22px; width:358px; height:100px; justify-content:space-between; }
-.bar { width:3px; background-color:#00ff00; border-radius:2px; animation:pulse 450ms ease-in-out infinite alternate both; }
-.bar.b { animation-duration:330ms; animation-direction:alternate-reverse; }
-.bar.c { animation-duration:610ms; }
-.bar.d { animation-duration:510ms; animation-direction:alternate-reverse; }
-.bar.space { width:144px; background-color:#000000; animation:none; }
-.notice { font-size:24px; line-height:33px; color:#00ff00; font-weight:500; }
-.desc { font-size:18px; line-height:26px; color:#00c600; }
+.center { align-items:center; justify-content:center; gap:8px; }
+.scan { position:relative; width:128px; height:128px; margin-bottom:8px; }
+.reticle { width:128px; height:128px; }
+.qr { position:absolute; top:32px; left:32px; width:64px; height:64px; }
+.beam { position:absolute; top:60px; left:10px; width:108px; height:8px; animation:sweep 1000ms ease-in-out infinite alternate both; }
+.symbol { width:64px; height:64px; margin-bottom:12px; }
+.busy { width:52px; height:52px; animation:spin 500ms linear infinite; }
+.flight { animation:lift 300ms ease-out 1 both; }
+.success { animation:land 200ms ease-out 1 both; }
+.meter { height:68px; gap:10px; padding:0 24px; border-radius:34px; background-color:#002400; margin-bottom:12px; }
+.mic { width:32px; height:32px; margin-right:8px; }
+.dot { width:8px; height:8px; background-color:#00ff00; border-radius:4px; animation:pulse 500ms ease-in-out infinite alternate both; }
+.dot.b { animation-duration:350ms; animation-direction:alternate-reverse; }
+.dot.c { animation-duration:450ms; }
+.dot.d { animation-duration:400ms; animation-direction:alternate-reverse; }
+.notice { font-size:26px; line-height:34px; color:#00ff00; font-weight:600; }
+.desc { font-size:19px; line-height:26px; color:#00c600; }
 .footer { position:relative; height:44px; }
 .middle { position:absolute; width:200px; left:122px; top:0; height:44px; justify-content:center; }
-@keyframes focus { from { transform:translateX(-7px); opacity:0.4; } to { transform:translateX(0px); opacity:1; } }
-@keyframes sweep { from { transform:translateY(-40px); } to { transform:translateY(40px); } }
+@keyframes focus { from { transform:translateX(-4px); opacity:0.4; } to { transform:translateX(0px); opacity:1; } }
+@keyframes sweep { from { transform:translateY(-48px); } to { transform:translateY(48px); } }
 @keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
-@keyframes breathe { from { transform:scale(0.92); opacity:0.52; } to { transform:scale(1.04); opacity:1; } }
-@keyframes pulse { from { transform:scaleY(0.25); opacity:0.5; } to { transform:scaleY(1); opacity:1; } }
-@keyframes launch { 0% { transform:translate(-8px,8px); opacity:0.42; } 60% { transform:translate(3px,-3px); opacity:1; } 100% { transform:translate(9px,-9px); opacity:0.42; } }
+@keyframes pulse { from { transform:translateY(-5px) scale(0.72); opacity:0.56; } to { transform:translateY(5px) scale(1.22); opacity:1; } }
+@keyframes lift { from { transform:translateY(12px); opacity:0.45; } to { transform:translateY(0px); opacity:1; } }
 @keyframes land { from { transform:scale(0.55); opacity:0.6; } to { transform:scale(1); opacity:1; } }
-@keyframes settle { from { transform:rotate(-80deg); } to { transform:rotate(0deg); } }
 </style>

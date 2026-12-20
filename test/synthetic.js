@@ -10,7 +10,7 @@ export const previous = '欢迎回来。这里是周五演示的筹备记录。'
 export class SyntheticSpeech {
   start() { this.onstart() }
   stop() {
-    const result = Object.assign([{ transcript: spoken }], { isFinal: true })
+    const result = Object.assign([{ transcript: this.transcript ?? spoken }], { isFinal: true })
     this.onresult({ resultIndex: 0, results: [result] })
     this.onend()
   }

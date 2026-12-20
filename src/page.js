@@ -1,38 +1,38 @@
-import { icons, bars } from './icons.js'
+import { icons, dots } from './icons.js'
 import { createReader, listRows, listView } from './reader.js'
 import { connect } from './client.js'
 
 const messages = {
-  uncertain: ['发送结果未知', '请先核对桌面记录，勿重复发送'],
-  offer: ['二维码不适用', '请选择 Mobile 本地直连配对码'],
-  camera: ['无法拍摄', '检查相机授权或稍后再试'],
-  denied: ['相机未授权', '请使用已获相机权限的应用包'],
-  detect: ['无法识别图像', '请确认眼镜支持二维码检测'],
-  empty: ['未找到二维码', '放大配对码，避开反光再试'],
-  multiple: ['发现多个二维码', '仅保留一张 Mobile 配对码'],
-  rng: ['安全随机源不可用', '已停止连接，请检查 Ink 版本'],
-  pin: ['主机验证失败', '确认配对码来自你的 Orca'],
-  auth: ['认证失败', '检查配对码是否已过期或撤销'],
-  frame: ['响应校验失败', '已断开，请核对主机版本'],
-  size: ['响应过大', '已断开，眼镜无法显示此列表'],
-  network: ['连接中断', '确认眼镜和主机网络互通'],
-  timeout: ['等待超时', '请检查主机或相机，重新扫码'],
-  negotiate: ['能力协商失败', '请检查 Orca 版本'],
-  status: ['无法读取主机状态', '请检查 Orca 版本'],
-  unsupported: ['主机不支持 Bot 列表', '请在桌面端检查 Orca 版本'],
-  list: ['读取 Bot 列表失败', '请重新扫码连接']
+  uncertain: ['Delivery unknown', 'Check Orca on desktop. Do not resend.'],
+  offer: ['Invalid pairing code', 'Use a direct code from Settings → Mobile.'],
+  camera: ['Camera unavailable', 'Check camera access and try again.'],
+  denied: ['Camera is off', 'Allow camera access to scan a code.'],
+  detect: ['Scanning unavailable', 'Check QR support on your glasses.'],
+  empty: ['No code found', 'Move closer and avoid glare.'],
+  multiple: ['More than one code', 'Show only the Orca pairing code.'],
+  rng: ['Secure randomness unavailable', 'Check your Ink version.'],
+  pin: ['Desktop not verified', 'Only scan a code from your own Orca.'],
+  auth: ['Couldn’t pair', 'Get a new code in Settings → Mobile.'],
+  frame: ['Invalid response', 'Disconnected. Check your Orca version.'],
+  size: ['Response too large', 'Open Orca on your computer.'],
+  network: ['Connection lost', 'Check the connection to your computer.'],
+  timeout: ['Connection timed out', 'Check your desktop and scan again.'],
+  negotiate: ['Incompatible desktop', 'Check your Orca version.'],
+  status: ['Desktop status unavailable', 'Check your Orca version.'],
+  unsupported: ['Bots unavailable', 'Check your desktop version of Orca.'],
+  list: ['Couldn’t load bots', 'Scan the code to reconnect.']
 }
 
 const steps = {
-  capture: '正在打开相机', detect: '对准配对码', dial: '连接主机',
-  hello: '核验主机公钥', auth: '加密认证', negotiate: '协商客户端能力',
-  status: '读取主机状态', list: '读取 Bot 列表'
+  capture: 'Opening camera', detect: 'Scan code', dial: 'Connecting',
+  hello: 'Verifying desktop', auth: 'Authenticating', negotiate: 'Checking compatibility',
+  status: 'Checking desktop', list: 'Loading bots'
 }
 
 const guide = {
-  label: '', title: 'Orca', header: 'fin', badge: '', notice: 'Mobile 配对', glyph: 'code', effect: 'ready',
-  subtitle: '设置 › Mobile › 本地直连', tip: '仅扫描可信主机',
-  action: 'scan', caption: '扫码', back: 'power', shortcut: '', rows: [], lines: [],
+  label: '', title: 'Orca Glasses', header: 'orca', badge: '', notice: 'Pair with Orca', glyph: 'code', effect: 'ready',
+  subtitle: 'Settings → Mobile on your computer', tip: 'Trusted codes only',
+  action: 'scan', caption: 'Scan', back: 'power', shortcut: '', rows: [], lines: [],
   showingList: false, showingText: false
 }
 
@@ -44,7 +44,7 @@ function stop(stream) {
 
 export function createPage() {
   return {
-    data: { ...guide, icons, bars },
+    data: { ...guide, icons, dots },
     onLoad() {
       this.generation = 0
       this.index = 0
@@ -80,20 +80,20 @@ export function createPage() {
     },
     disconnect() {
       this.release()
-      this.setData({ ...guide, label: '已断开', badge: 'power' })
+      this.setData({ ...guide, label: 'Disconnected', badge: 'power' })
     },
     error(reason) {
       this.release()
       this.mode = 'error'
       const [title, subtitle] = messages[reason] || messages.network
-      this.setData({ ...guide, glyph: 'alert', effect: 'still', notice: title, subtitle, tip: '', action: 'refresh', caption: '重试' })
+      this.setData({ ...guide, glyph: 'alert', effect: 'still', notice: title, subtitle, tip: '', action: 'refresh', caption: 'Retry' })
     },
     progress(state) {
       this.mode = state
       this.setData({
-        ...guide, glyph: state === 'detect' ? '' : state === 'capture' ? 'scan' : 'shield',
+        ...guide, glyph: state === 'detect' ? '' : 'spinner',
         effect: state === 'detect' ? 'sweep' : 'busy',
-        notice: steps[state], subtitle: '', tip: '', action: '', caption: '', back: 'close'
+        notice: steps[state], subtitle: state === 'detect' ? 'Point at the code on your computer' : '', tip: '', action: '', caption: '', back: 'close'
       })
     },
     async scan() {
@@ -164,20 +164,23 @@ export function createPage() {
       for (const row of rows) {
         const item = listing.rows[row.number - 1]
         row.icon = item.paused ? 'pause' : 'bot'
-        row.tag = item.count ? '+' + item.count : ''
+        const initial = Array.from(item.name)[0] || ''
+        row.initial = /^[a-z]$/.test(initial) ? initial.toUpperCase() : initial
+        row.count = item.count ? String(item.count) : ''
+        row.tag = item.paused ? 'Paused' : ''
       }
       const refresh = this.index === -1
       if (refresh) {
         rows.splice(3)
-        rows.unshift({ number: 0, name: '刷新列表', icon: 'refresh', tag: '', focus: 'selected' })
+        rows.unshift({ number: 0, name: 'Refresh', icon: 'refresh', tag: '', focus: 'selected' })
       }
       const needs = listing.enabled && listing.total ? String(listing.total) : ''
       const unsupported = status.structured === false && count > 0
       this.setData({
-        ...guide, ...listView(rows), header: 'bot', effect: 'still', glyph: 'bot',
-        label: unsupported ? '会话不可用' : needs, badge: unsupported ? 'lock' : needs ? 'attention' : '',
+        ...guide, ...listView(rows), header: 'orca', effect: 'still', glyph: 'bot',
+        label: unsupported ? 'Chats unavailable' : needs, badge: unsupported ? 'lock' : needs ? 'attention' : '',
         title: 'Bots', subtitle: count && !refresh ? (this.index + 1) + '/' + count : '',
-        notice: count ? '' : listing.enabled ? '暂无 Bot' : 'Bots 已关闭',
+        notice: count ? '' : listing.enabled ? 'No bots yet' : 'Bots disabled',
         tip: '', caption: '', action: !canRead || refresh ? 'refresh' : 'enter',
         shortcut: canRead && this.index === 0 ? 'refresh' : '',
         back: 'power'

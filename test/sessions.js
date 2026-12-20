@@ -31,7 +31,7 @@ test('only text from root conversation roles and safe attachment markers reaches
       blocks: [{ type: 'image-ref', path: 'hidden' }, { type: 'text', text: '早安' }] } }])
   const page = readHistory(result, current)
   assert.equal(page.messages.length, 2)
-  assert.equal(page.messages[1].text, '［图片］\n早安\n［主机已截短，请在桌面查看全文］')
+  assert.equal(page.messages[1].text, '[Image]\n早安\n[Shortened. Open on desktop for the full message.]')
   assert.equal(readHistory(history([]), current).messages.length, 0)
 })
 
@@ -83,11 +83,12 @@ test('delivery classification binds both IDs and distinguishes refusals, queues 
   assert.equal(outcome({ ok: false, refusal: { code: 'agent_session_operation_unknown' } }, 'one'), 'unknown')
 })
 
-test('paging preserves every Unicode character and blank lines, bounded to 5 × 19', () => {
+test('paging preserves every Unicode character and blank lines, with at most five rows per page', () => {
   const text = '清单🌊abc'.repeat(250)
   const pages = pagesOf(text)
-  assert.ok(pages.every(rows => rows.length <= 5 && rows.every(row => [...row.text].length <= 19)))
+  assert.ok(pages.every(rows => rows.length <= 5))
   assert.equal(pages.flat().map(row => row.text).join(''), text)
+  assert.ok(pagesOf('字'.repeat(100)).flat().every(row => [...row.text].length <= 19))
   assert.deepEqual(pagesOf('甲\n\n乙')[0].map(row => row.text), ['甲', '', '乙'])
 })
 
@@ -108,10 +109,10 @@ function fixture(t, options = {}) {
   page.onLoad()
   page.onShow()
   page.mode = 'online'
-  page.snapshot = { listing: { enabled: true, rows: [{ name: '灯塔' }], total: 0 }, status: { structured: true } }
+  page.snapshot = { listing: { enabled: true, rows: options.bots ?? [{ name: '灯塔' }], total: 0 }, status: { structured: true } }
   const reply = update => page.reader.update(update)
   page.client = {
-    chats() { reply({ state: 'chats', chats: options.empty ? [] : [{ ...current }, { ...archived }] }); return true },
+    chats() { reply({ state: 'chats', chats: options.empty ? [] : options.chats ?? [{ ...current }, { ...archived }] }); return true },
     history(chat, cursor) {
       reads.push({ chat, cursor })
       if (options.unsupported) reply({ state: 'unavailable' })
@@ -158,7 +159,7 @@ test('previous and next history windows, refresh and Back keep the same destinat
 
 for (const mode of ['empty', 'unsupported']) test(mode + ' chat response displays a safe empty state', t => {
   const { page, writes } = fixture(t, { [mode]: true })
-  assert.match(page.data.notice, /暂无|无法读取/)
+  assert.equal(page.data.notice, mode === 'empty' ? 'No chats yet' : 'Messages unavailable')
   assert.equal(writes.length, 0)
 })
 
@@ -177,7 +178,7 @@ test('long review gates confirmation, fresh key selection and single delivery on
   assert.match(page.data.title, /周五演示/)
   const first = view()
   press(enter)
-  assert.ok(!page.data.rows.some(row => row.name === '确认发送'))
+  assert.ok(!page.data.rows.some(row => row.name === 'Send message'))
   press(enter, down)
   assert.equal(first + view(), spoken)
   press(enter, enter, enter)
@@ -215,7 +216,7 @@ test('switching chats cancels ASR and archived chats cannot start ASR', t => {
   press(enter, down, enter)
   assert.ok(run.aborted)
   assert.equal(recognizers.length, 1)
-  assert.match(page.data.subtitle, /只读/)
+  assert.match(page.data.subtitle, /Read-only/)
   assert.match(page.data.title, /行程草案/)
   assert.doesNotMatch(JSON.stringify(page.data), /private/)
   assert.equal(writes.length, 0)
@@ -240,12 +241,12 @@ for (const action of ['onHide', 'onUnload', 'disconnect', 'error']) {
 test('permission refusal, interim-only text and timeout cannot produce a draft', t => {
   const { page, record, press, view, writes, recognizers } = fixture(t)
   record().onerror({ error: 'not-allowed', message: 'private' })
-  assert.equal(view(), '未获麦克风授权')
+  assert.equal(view(), 'Microphone access denied')
   assert.doesNotMatch(JSON.stringify(page.data), /private/)
   press(enter)
   recognizers[1].onresult(transcript('private', false))
   recognizers[1].onend()
-  assert.equal(view(), '没有可用的识别结果')
+  assert.equal(view(), 'No transcript available')
   const saved = globalThis.setTimeout
   let expire
   try {
@@ -253,7 +254,7 @@ test('permission refusal, interim-only text and timeout cannot produce a draft',
     press(enter)
     expire()
     assert.ok(recognizers[2].aborted)
-    assert.equal(view(), '语音识别超时')
+    assert.equal(view(), 'Dictation timed out')
   } finally { globalThis.setTimeout = saved }
   assert.equal(writes.length, 0)
 })
@@ -264,7 +265,7 @@ test('Ink numeric timer handle is never cleared before assignment', t => {
   try {
     globalThis.clearTimeout = handle => { assert.ok(handle != null); saved(handle) }
     const run = record()
-    assert.equal(view(), '请说中文')
+    assert.equal(view(), 'Listening')
     press(enter)
     run.onresult(transcript('定时器回归'))
     run.onend()
@@ -293,7 +294,7 @@ test('listening stops before review, and only a confirmed draft can show send in
   run.onend()
   assert.equal(page.data.effect, 'still')
   assert.equal(page.data.role, 'pencil')
-  assert.equal(page.data.subtitle, '未发送')
+  assert.equal(page.data.subtitle, 'Draft · Not sent')
   press(enter)
   assert.equal(page.data.action, 'pencil')
   press(down)
@@ -305,5 +306,49 @@ test('listening stops before review, and only a confirmed draft can show send in
   page.reader.update({ state: 'delivery', result: 'unknown' })
   assert.equal(page.data.glyph, 'alert')
   assert.equal(page.data.effect, 'still')
-  assert.match(page.data.notice, /勿重发/)
+  assert.match(page.data.notice, /Delivery unknown/)
+  assert.match(page.data.subtitle, /Do not resend/)
+})
+
+test('English text wraps at word boundaries and preserves mixed scripts and long tokens', () => {
+  const sentence = 'Meet me at the station before the last train leaves the platform. '.repeat(5)
+  const lines = pagesOf(sentence).flat().map(row => row.text)
+  assert.ok(lines.some(line => line.length > 19))
+  assert.ok(lines.slice(0, -1).every(line => line.endsWith(' ')))
+  for (const text of [sentence, 'See you at 五点. 🌊 ' + 'WW'.repeat(120), 'id_' + 'a'.repeat(95)]) {
+    const rows = pagesOf(text).flat()
+    assert.equal(rows.map(row => row.text).join(''), text)
+    assert.ok(rows.every(row => row.text.length > 0))
+  }
+})
+
+test('an English menu keeps the original bot and chat titles and defaults to review', t => {
+  const { page, record, press, writes } = fixture(t)
+  const voice = record()
+  assert.equal(page.data.notice, 'Listening')
+  assert.equal(page.data.subtitle, 'Mandarin')
+  voice.onresult(transcript('Hello 世界'))
+  voice.onend()
+  press(enter)
+  assert.equal(page.data.title, '周五演示')
+  assert.equal(page.data.label, '灯塔')
+  assert.deepEqual(page.data.rows.map(row => row.name),
+    ['Review draft', 'Send message', 'Dictate again', 'Discard draft'])
+  assert.equal(page.data.rows[0].focus, 'selected')
+  assert.equal(writes.length, 0)
+})
+
+test('duplicate and wide destinations keep their list positions through confirmation', t => {
+  const { page, record, press, writes } = fixture(t, {
+    bots: [{ name: 'Atlas' }, { name: 'Atlas' }],
+    chats: [{ ...current, name: 'Windows compatibility review' }]
+  })
+  const run = record()
+  run.onresult(transcript('Keep this as a draft.'))
+  run.onend()
+  press(enter, down)
+  assert.equal(page.data.label, '1 · Atlas')
+  assert.equal(page.data.title, '1 · Windows compatibility review')
+  assert.equal(page.data.action, 'send')
+  assert.equal(writes.length, 0)
 })

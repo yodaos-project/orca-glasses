@@ -1,6 +1,6 @@
 {
   "name": "Orca Glasses",
-  "description": "浏览 Bot 对话，语音转文字，确认后发送",
+  "description": "Read bot chats, dictate replies and review before sending.",
   "pages": [
     "pages/home"
   ],

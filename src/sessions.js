@@ -26,7 +26,7 @@ export function readChats({ chats }, bot) {
     const writable = !bot.shared && !chat.closed && chat.person === undefined &&
       chat.homeOf === undefined && (home || chat.origin === 'side')
     rows.push({
-      id, home, writable, closed: chat.closed, name: titleOf(chat.title) || (home ? '主对话' : '未命名'),
+      id, home, writable, closed: chat.closed, name: titleOf(chat.title) || (home ? 'Home Chat' : 'Untitled chat'),
       activity: Number.isFinite(chat.lastActiveAt) ? chat.lastActiveAt : 0
     })
   }
@@ -40,9 +40,9 @@ function message(item) {
   const parts = []
   for (const block of body.blocks) {
     if (block?.type === 'text' && typeof block.text === 'string') parts.push(clean(block.text))
-    if (block?.type === 'image-ref') parts.push('［图片］')
+    if (block?.type === 'image-ref') parts.push('[Image]')
   }
-  if (item.shortened) parts.push('［主机已截短，请在桌面查看全文］')
+  if (item.shortened) parts.push('[Shortened. Open on desktop for the full message.]')
   const text = parts.join('\n').trim()
   return text ? [{ role: body.role, text }] : []
 }
