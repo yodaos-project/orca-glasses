@@ -6,12 +6,14 @@ An independent, experimental AIUI client for the 480 × 352 monochrome HUD.
 
 [Quick start](#quick-start) · [Build](#build-the-aix-package) · [Hardware results](#hardware-results)
 
-<p>
-  <a href="docs/screens/bots.png"><img src="docs/screens/bots.png" width="376" alt="Bot list with the project assistant selected and three items needing attention"></a>
-  <a href="docs/screens/history.png"><img src="docs/screens/history.png" width="376" alt="Latest assistant message in the Friday demo chat, page one of two"></a>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screens/voice.png">
+    <img src="docs/screens/walkthrough.gif" width="480" alt="Animated Ink demo of pairing, bot selection, dictation, draft review and confirmation">
+  </picture>
 </p>
 
-*Ink screenshots with fictional data. Select any image to see it at full size. [Earlier RG tests](evidence/phase2/README.md) used simulated speech.*
+*Ink preview with fictional conversations and simulated speech. [See the hardware tests](evidence/phase2/README.md).*
 
 ## Pair and navigate
 
@@ -22,26 +24,31 @@ Open **Settings → Mobile** on a trusted Orca desktop. Choose a local direct co
   <a href="docs/screens/chats.png"><img src="docs/screens/chats.png" width="376" alt="Existing conversations with Friday demo selected and a closed chat below"></a>
 </p>
 
-Swipe to move, tap to select and double tap to go back. These gestures correspond to **Up / Down**, **Enter** and **Backspace**. Hardware tests used injected keys.
+Read the controls along the bottom edge. **One ring** means tap, **two rings** mean double tap and **chevrons** indicate swipe. The adjacent icon shows what the gesture does. The corresponding keys are **Enter**, **Backspace** and **Up / Down**.
 
-- **Choose a bot.** Tap to see its chats. Move up from the first bot to select **刷新列表** (refresh). Double tap on the bot list to disconnect.
-- **Read a chat.** Start at the newest message. Move up for earlier pages and down for later ones. Select **刷新到最新** to check for a reply.
+<p>
+  <a href="docs/screens/bots.png"><img src="docs/screens/bots.png" width="376" alt="Bot list with the project assistant selected and three items needing attention"></a>
+  <a href="docs/screens/history.png"><img src="docs/screens/history.png" width="376" alt="Latest assistant message in the Friday demo chat, page one of two"></a>
+</p>
+
+- **Choose a bot.** The bell counts items that need attention. Tap to see the selected bot’s chats. Move up from the first bot to select **刷新列表** (refresh). Double tap on the bot list to disconnect.
+- **Read a chat.** Start at the newest message. Move up for earlier pages and down for later ones. Tap the three dots and choose **刷新** to check for a reply. In a read-only chat, tap to refresh directly.
 - **Go back.** Double tap to return to the chat list. During a pending read, going back disconnects. Hiding or closing the app ends the session.
 
 The reader shows user, assistant and system text. It marks images and shortened messages, skips tool activity and never marks a chat as read. Hosts without structured sessions offer list refresh only.
 
 ## Dictate a reply
 
-**Speak.** In an eligible chat, tap, move down to **语音回复 · 中文** and tap again. Speak Mandarin. Tap to finish or double tap to cancel.
+**Speak.** Open the chat menu and choose the microphone (**语音回复**). Speak Mandarin. The moving bars indicate that recognition is active. They do not measure audio levels. Tap the stop square to finish or double tap to cancel.
 
 <p>
   <a href="docs/screens/voice.png"><img src="docs/screens/voice.png" width="376" alt="Mandarin voice input with controls to stop or cancel"></a>
   <a href="docs/screens/review.png"><img src="docs/screens/review.png" width="376" alt="Unsent transcript with chat and bot names visible"></a>
 </p>
 
-**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Double tap to discard it, or tap and choose **重新录音** to start over.
+**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Double tap to discard it, or tap and choose **重录** to start over.
 
-**Send.** Tap on the last page. The menu opens on **继续核对** (keep reviewing). Move down to **确认发送** and tap to send. A real bot may act on the message. After the receipt appears, tap to refresh.
+**Send.** Tap on the last page. The menu opens on **核对** (review). Move down to **确认发送** and tap to send. A real bot may act on the message. After the receipt appears, tap to refresh.
 
 <p>
   <a href="docs/screens/confirm.png"><img src="docs/screens/confirm.png" width="376" alt="Confirm send explicitly selected below keep reviewing"></a>
@@ -94,7 +101,7 @@ npm ci --no-audit --no-fund
 npm test
 ```
 
-Expect **58 passed, 0 failed**. The suite covers encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
+Expect **61 passed, 0 failed**. The suite covers encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
 
 ## Build the AIX package
 
@@ -112,7 +119,7 @@ aix list dist/orca-glasses.aix
 
 Look for `0 diagnostic(s)`, `Packed setup passed` and six archive entries. The [packed test](test/packed.js) checks the built page against an encrypted fixture with one synthetic write and a fixed reply. For a build alone, `npm run build` creates `dist/orca-glasses.aix` and `dist/orca-glasses.ink`.
 
-To regenerate this gallery, put the desktop `ink-open` binary on your `PATH` or set `INK_OPEN` to its path. Run `npm run screenshots`. The [capture script](scripts/screenshots.mjs) drives the bundled page with fictional events, then renders its display data and template in Ink’s headless green theme. It opens neither camera nor microphone.
+To regenerate the gallery, put the desktop `ink-open` binary on your `PATH` or set `INK_OPEN` to its path. Run `npm run screenshots` for stills or `npm run motion` for the [animated walkthrough](docs/screens/walkthrough.gif) and `dist/orca-glasses.mp4`. Motion capture also requires FFmpeg with libx264. Both use [fictional events](scripts/screenshots.mjs) and Ink’s headless renderer. The [replay](scripts/motion.mjs) slows the animation clock for capture and restores playback speed during encoding.
 
 > **Upload warning.** A successful `aix install` with CLI 0.13.0 queues the app for upload through the paired phone. The commands above stay local. A local-only installation path for the full package remains unverified.
 
@@ -141,8 +148,8 @@ Keep invitations, conversations and raw logs out of issue reports. The app keeps
 | Test | What ran on RG |
 | --- | --- |
 | [Pairing and discovery](evidence/README.md) | The original build read an in-memory QR image, authenticated over USB via `adb reverse` and matched all eight bots on Orca Desktop 1.4.313. |
-| [History and replies](evidence/phase2/README.md) | The previous layout ran with simulated speech and an isolated host. It accepted one confirmed write, displayed a scripted reply and disconnected. |
-| Current layout | Verified offline in Ink and through the packed page test. The updated controls have yet to run on RG. |
+| [History and replies](evidence/phase2/README.md) | An earlier layout ran with simulated speech and an isolated host. It accepted one confirmed write, displayed a scripted reply and disconnected. |
+| Current layout | The new icons and motion were rendered in desktop Ink. The packed page passed the offline test. Device performance and physical gestures remain unverified. |
 
 <details>
 <summary>Earlier RG captures · simulated history and confirmation</summary>

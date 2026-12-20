@@ -1,4 +1,5 @@
-import { createReader, listRows } from './reader.js'
+import { icons, bars } from './icons.js'
+import { createReader, listRows, listView } from './reader.js'
 import { connect } from './client.js'
 
 const messages = {
@@ -23,15 +24,16 @@ const messages = {
 }
 
 const steps = {
-  capture: '正在打开相机', detect: '对准配对码，保持稳定', dial: '连接主机',
+  capture: '正在打开相机', detect: '对准配对码', dial: '连接主机',
   hello: '核验主机公钥', auth: '加密认证', negotiate: '协商客户端能力',
   status: '读取主机状态', list: '读取 Bot 列表'
 }
 
 const guide = {
-  label: '', title: 'Orca', notice: '扫描 Mobile 配对码', scanMark: true,
-  subtitle: '在 Orca 设置中选择本地直连', tip: '只扫描你信任的主机',
-  action: '轻点扫码', back: '双击退出', rows: [], lines: [], showingList: false, showingText: false
+  label: '', title: 'Orca', header: 'fin', badge: '', notice: 'Mobile 配对', glyph: 'code', effect: 'ready',
+  subtitle: '设置 › Mobile › 本地直连', tip: '仅扫描可信主机',
+  action: 'scan', caption: '扫码', back: 'power', shortcut: '', rows: [], lines: [],
+  showingList: false, showingText: false
 }
 
 function stop(stream) {
@@ -42,7 +44,7 @@ function stop(stream) {
 
 export function createPage() {
   return {
-    data: { ...guide },
+    data: { ...guide, icons, bars },
     onLoad() {
       this.generation = 0
       this.index = 0
@@ -78,20 +80,20 @@ export function createPage() {
     },
     disconnect() {
       this.release()
-      this.setData({ ...guide, label: '已断开' })
+      this.setData({ ...guide, label: '已断开', badge: 'power' })
     },
     error(reason) {
       this.release()
       this.mode = 'error'
       const [title, subtitle] = messages[reason] || messages.network
-      this.setData({ ...guide, scanMark: false, notice: title, subtitle, tip: '', action: '轻点重试' })
+      this.setData({ ...guide, glyph: 'alert', effect: 'still', notice: title, subtitle, tip: '', action: 'refresh', caption: '重试' })
     },
     progress(state) {
       this.mode = state
       this.setData({
-        ...guide, scanMark: state === 'detect',
-        notice: steps[state], subtitle: state === 'capture' ? '保持镜头稳定' : '',
-        tip: '', action: '', back: '双击取消'
+        ...guide, glyph: state === 'detect' ? '' : state === 'capture' ? 'scan' : 'shield',
+        effect: state === 'detect' ? 'sweep' : 'busy',
+        notice: steps[state], subtitle: '', tip: '', action: '', caption: '', back: 'close'
       })
     },
     async scan() {
@@ -161,21 +163,24 @@ export function createPage() {
       const rows = listRows(listing.rows, this.index)
       for (const row of rows) {
         const item = listing.rows[row.number - 1]
-        row.tag = [item.paused ? '暂停' : '', item.count ? '+' + item.count : ''].filter(Boolean).join('  ')
+        row.icon = item.paused ? 'pause' : 'bot'
+        row.tag = item.count ? '+' + item.count : ''
       }
       const refresh = this.index === -1
       if (refresh) {
         rows.splice(3)
-        rows.unshift({ number: 0, name: '刷新列表', tag: '', focus: 'selected' })
+        rows.unshift({ number: 0, name: '刷新列表', icon: 'refresh', tag: '', focus: 'selected' })
       }
-      const needs = listing.enabled && listing.total ? 'Needs You  ' + listing.total : ''
+      const needs = listing.enabled && listing.total ? String(listing.total) : ''
+      const unsupported = status.structured === false && count > 0
       this.setData({
-        ...guide, scanMark: false, label: status.structured === false && count ? '主机不支持会话' : needs,
+        ...guide, ...listView(rows), header: 'bot', effect: 'still', glyph: 'bot',
+        label: unsupported ? '会话不可用' : needs, badge: unsupported ? 'lock' : needs ? 'attention' : '',
         title: 'Bots', subtitle: count && !refresh ? (this.index + 1) + '/' + count : '',
         notice: count ? '' : listing.enabled ? '暂无 Bot' : 'Bots 已关闭',
-        tip: '', showingList: count > 0, rows,
-        action: !canRead || refresh ? '轻点刷新' : this.index === 0 ? '轻点查看   上滑选刷新' : '轻点查看',
-        back: '双击断开'
+        tip: '', caption: '', action: !canRead || refresh ? 'refresh' : 'enter',
+        shortcut: canRead && this.index === 0 ? 'refresh' : '',
+        back: 'power'
       })
     },
     onKeyUp(event) {

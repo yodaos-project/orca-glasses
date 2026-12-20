@@ -96,9 +96,11 @@ test('four visible rows, navigation bounds, refresh and disconnect', () => {
       total: 3, enabled: true }
   }
   hud.renderRows()
-  assert.equal(hud.data.rows[0].tag, '暂停  +3')
+  assert.equal(hud.data.rows[0].tag, '+3')
+  assert.equal(hud.data.rows[0].icon, 'pause')
   assert.equal(hud.data.rows.length, 4)
-  assert.equal(hud.data.label, 'Needs You  3')
+  assert.equal(hud.data.badge, 'attention')
+  assert.equal(hud.data.label, '3')
   for (let i = 0; i < 12; i++) hud.press('ArrowDown')
   assert.equal(hud.data.rows[3].name, '助手7')
   assert.equal(hud.data.rows[3].focus, 'selected')
@@ -162,4 +164,39 @@ test('tap a bot to read its chats, select refresh above the first row without op
   assert.equal(hud.data.rows[1].focus, 'selected')
   hud.press('Backspace')
   assert.equal(hud.data.label, '已断开')
+})
+
+test('only active scanning shows the sweep and untrusted host data cannot select artwork', () => {
+  const hud = page()
+  assert.equal(hud.data.effect, 'ready')
+  hud.progress('detect')
+  assert.equal(hud.data.effect, 'sweep')
+  hud.progress('auth')
+  assert.equal(hud.data.effect, 'busy')
+  assert.equal(hud.data.glyph, 'shield')
+  hud.error('denied')
+  assert.equal(hud.data.effect, 'still')
+  assert.equal(hud.data.glyph, 'alert')
+  hud.onHide()
+  assert.equal(hud.data.effect, 'ready')
+  for (const uri of Object.values(hud.data.icons)) {
+    assert.match(uri, /^data:image\/svg\+xml,/)
+    assert.doesNotMatch(decodeURIComponent(uri), /<script|<foreignObject|href=|url\(/i)
+  }
+})
+
+test('selection stays inside the visible four-row window and the refresh shortcut is explicit', () => {
+  const hud = page()
+  const rows = Array.from({ length: 6 }, (_, i) => ({ name: '示例 ' + i, icon: 'send' }))
+  hud.mode = 'online'
+  hud.snapshot = { status: { structured: true }, listing: { enabled: true, rows } }
+  hud.renderRows()
+  assert.equal(hud.data.shortcut, 'refresh')
+  for (let i = 0; i < rows.length; i++) {
+    const selected = hud.data.rows.findIndex(row => row.focus === 'selected')
+    assert.equal(hud.data.rows[selected].icon, 'bot')
+    assert.equal(hud.data.focusY, selected * 54)
+    hud.press('ArrowDown')
+    assert.equal(hud.data.shortcut, '')
+  }
 })

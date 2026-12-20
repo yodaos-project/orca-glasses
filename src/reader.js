@@ -1,6 +1,6 @@
 import { dictate } from './speech.js'
 
-const roles = { assistant: '助手', user: '用户', system: '系统' }
+const roles = { assistant: 'bot', user: 'person', system: 'alert' }
 const receipts = {
   accepted: '主机已接受',
   refused: '主机已拒绝',
@@ -52,9 +52,14 @@ function destination(rows, index) {
 export function listRows(rows, index) {
   const first = within(index - 1, rows.length - 3)
   return rows.slice(first, first + 4).map((row, i) => ({
-    name: row.name, number: first + i + 1,
+    name: row.name, number: first + i + 1, icon: row.icon || 'chat',
     focus: first + i === index ? 'selected' : '', tag: row.tag || ''
   }))
+}
+
+export function listView(rows) {
+  const selected = rows.findIndex(row => row.focus === 'selected')
+  return { rows, showingList: selected >= 0, focusY: Math.max(0, selected) * 54 }
 }
 
 // A reader belongs to a single foreground connection. It never accepts method
@@ -89,8 +94,9 @@ export function createReader(page) {
 
   function show(view) {
     page.setData({
-      label: botName, title: chat ? target() : '对话', subtitle: '', tip: '', notice: '', scanMark: false,
-      rows: [], lines: [], showingList: false, showingText: false, back: '双击返回',
+      label: botName, title: chat ? target() : '对话', header: chat ? 'chat' : 'chats', badge: 'bot',
+      glyph: 'chat', effect: 'still', subtitle: '', tip: '', notice: '', caption: '', shortcut: '',
+      rows: [], lines: [], showingList: false, showingText: false, back: 'back',
       ...view
     })
   }
@@ -101,14 +107,14 @@ export function createReader(page) {
     selection = 0
     drawMenu()
     function drawMenu() {
-      show({ title, showingList: true, rows: listRows(choices, selection), action: '轻点确定' })
+      show({ title, ...listView(listRows(choices, selection)), action: choices[selection].icon })
     }
     pending = drawMenu
   }
 
   function wait(text) {
     mode = 'waiting'
-    show({ notice: text, action: '', back: '双击断开' })
+    show({ notice: text, effect: 'busy', action: '', back: 'power' })
   }
 
   function loadChats() {
@@ -123,12 +129,12 @@ export function createReader(page) {
     cursors = []
     mode = 'chats'
     if (!chats.length) {
-      show({ notice: '暂无对话', subtitle: '请先在桌面创建对话', action: '轻点刷新' })
+      show({ notice: '暂无对话', subtitle: '请先在桌面创建对话', action: 'refresh' })
       return
     }
     show({
       title: '对话', subtitle: position(chatIndex, chats.length),
-      showingList: true, rows: listRows(chats, chatIndex), action: '轻点阅读'
+      ...listView(listRows(chats, chatIndex)), action: 'enter'
     })
   }
 
@@ -142,12 +148,13 @@ export function createReader(page) {
 
   function unavailable() {
     mode = 'unavailable'
-    show({ notice: '无法读取' + (chat ? '记录' : '对话'), subtitle: '主机不支持或对话已变化', action: '轻点重试' })
+    show({ notice: '无法读取' + (chat ? '记录' : '对话'), subtitle: '主机不支持或对话已变化', glyph: 'alert', action: 'refresh', caption: '重试' })
   }
 
-  function drawText(label, action, back = '双击返回') {
+  function drawText(role, label, action, back = 'back') {
     show({
-      showingText: true, subtitle: label, tip: sheets.length > 1 ? position(sheet, sheets.length) + ' 页' : '',
+      showingText: true, role, subtitle: label, tip: sheets.length > 1 ? position(sheet, sheets.length) : '',
+      progress: sheets.length > 1 ? Math.round(100 * (sheet + 1) / sheets.length) : 0,
       lines: sheets[sheet], action, back
     })
   }
@@ -156,11 +163,12 @@ export function createReader(page) {
     choices = pending = null
     mode = 'history'
     const messages = checkpoint.messages
-    const labels = [messages.length ? roles[messages[message].role] : '对话记录']
+    const role = messages.length ? roles[messages[message].role] : 'chat'
+    const labels = []
     if (cursors.length) labels.push('较早')
     else if (messages.length && message === messages.length - 1) labels.push('最新')
     if (!checkpoint.fence) labels.push('只读')
-    drawText(labels.join(' · '), checkpoint.fence ? '滑动翻页   轻点操作' : '轻点刷新到最新')
+    drawText(role, labels.join(' · '), checkpoint.fence ? 'more' : 'refresh')
   }
 
   function selectMessage(index, lastSheet = false) {
@@ -186,8 +194,8 @@ export function createReader(page) {
   function actions() {
     if (!checkpoint.fence) return loadHistory()
     menu(target(), [
-      { name: '刷新到最新', run: () => loadHistory() },
-      { name: '语音回复 · 中文', run: record }
+      { name: '刷新', icon: 'refresh', run: () => loadHistory() },
+      { name: '语音回复', icon: 'mic', run: record }
     ])
   }
 
@@ -199,17 +207,19 @@ export function createReader(page) {
     const run = { checkpoint, chat }
     voice = run
     const valid = () => current() && run === voice && chat === run.chat && checkpoint === run.checkpoint
-    function state(text, finishing = false) {
+    function state(text, phase) {
       if (!valid()) return
-      show({ notice: text, action: finishing ? '' : '轻点结束', back: '双击取消' })
+      const ending = phase === 'ending'
+      show({ notice: text, glyph: 'mic', effect: phase === 'listening' ? 'listen' : 'busy',
+        action: ending ? '' : 'stop', caption: ending ? '' : '结束', back: 'close' })
     }
-    state('正在打开麦克风')
+    state('打开麦克风', 'opening')
     run.capture = dictate(state, (error, text) => {
       if (!valid()) return
       voice = null
       if (error) {
         mode = 'voiceError'
-        show({ notice: error, subtitle: '未发送', action: '轻点重录' })
+        show({ notice: error, glyph: 'alert', subtitle: '未发送', action: 'mic', caption: '重录' })
         return
       }
       draft = { checkpoint, chat, text }
@@ -221,7 +231,7 @@ export function createReader(page) {
 
   function review() {
     mode = 'review'
-    drawText('草稿 · 未发送', sheet + 1 === sheets.length ? '轻点继续' : '下滑看全文', '双击取消')
+    drawText('pencil', '未发送', sheet + 1 === sheets.length ? 'next' : 'more', 'close')
   }
 
   function discard() {
@@ -232,20 +242,20 @@ export function createReader(page) {
   function confirm() {
     const reviewed = draft
     const options = [
-      { name: '继续核对', run: review },
-      { name: '确认发送', run() {
+      { name: '核对', icon: 'pencil', run: review },
+      { name: '确认发送', icon: 'send', run() {
         if (!current() || mode !== 'menu' || !reviewed || reviewed !== draft ||
             reviewed.chat !== chat || reviewed.checkpoint !== checkpoint || sheet + 1 !== sheets.length) return
         mode = 'sending'
         draft = choices = sheets = pending = null
-        show({ notice: '正在发送', action: '', back: '' })
+        show({ notice: '发送中', glyph: 'send', effect: 'flight', action: '', back: '' })
         if (!client.send(checkpoint, reviewed.text)) {
           mode = 'receipt'
-          show({ notice: '未能发出', action: '轻点刷新' })
+          show({ notice: '未能发出', glyph: 'alert', action: 'refresh' })
         }
       } },
-      { name: '重新录音', run: record },
-      { name: '丢弃草稿', run: discard }
+      { name: '重录', icon: 'mic', run: record },
+      { name: '丢弃', icon: 'trash', run: discard }
     ]
     if (sheet + 1 < sheets.length) options.splice(1, 1)
     menu(target(), options)
@@ -256,7 +266,8 @@ export function createReader(page) {
     if (event.state === 'unavailable') return unavailable()
     if (event.state === 'chats') {
       chats = event.chats.map(row => Object.assign(row, {
-        tag: row.closed ? '已关闭' : !row.writable ? '只读' : row.home ? '主页' : ''
+        tag: row.closed ? '已关闭' : !row.writable ? '只读' : '',
+        icon: row.closed || !row.writable ? 'lock' : row.home ? 'home' : 'chat'
       }))
       chatIndex = within(chatIndex, chats.length)
       return drawChats()
@@ -271,7 +282,9 @@ export function createReader(page) {
     if (event.state === 'delivery') {
       mode = 'receipt'
       checkpoint = null
-      show({ notice: receipts[event.result], action: '轻点刷新' })
+      const accepted = event.result === 'accepted'
+      show({ notice: receipts[event.result], action: 'refresh', effect: accepted ? 'success' : 'still',
+        glyph: accepted ? 'check' : event.result === 'queued' ? 'wait' : 'alert' })
     }
   }
 

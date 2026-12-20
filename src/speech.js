@@ -35,7 +35,7 @@ export function dictate(onState, onFinish) {
     stop() {
       if (!active || finishing) return
       finishing = true
-      onState('正在识别', true)
+      onState('正在识别', 'ending')
       deadline(8000)
       try { recognition.stop() } catch (e) { failed(e) }
     }
@@ -46,7 +46,7 @@ export function dictate(onState, onFinish) {
     recognition.interimResults = false
     recognition.continuous = false
     recognition.maxAlternatives = 1
-    recognition.onstart = () => { if (active && !finishing) onState('请说中文') }
+    recognition.onstart = () => { if (active && !finishing) onState('请说中文', 'listening') }
     recognition.onresult = event => {
       if (!active) return
       // Ink exposes cumulative results. Never append the same hypothesis twice.

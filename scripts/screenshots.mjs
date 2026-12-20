@@ -8,8 +8,11 @@ import { SyntheticSpeech, previous, spoken, answer } from '../test/synthetic.js'
 const file = readFileSync('dist/orca-glasses.ink', 'utf8')
 const setup = file.match(/<script setup>([\s\S]*?)<\/script>/)[1]
 const { default: page } = await import('data:text/javascript;base64,' + Buffer.from(setup).toString('base64'))
+const animated = process.argv.includes('--motion')
 const screens = new Map()
-const capture = name => screens.set(name, JSON.stringify(page.data))
+function capture(name, transition = false) {
+  if (!transition || animated) screens.set(name, JSON.stringify(page.data))
+}
 const enter = 'Enter', up = 'ArrowUp', down = 'ArrowDown', back = 'Backspace'
 function press(...keys) {
   for (const code of keys) page.onKeyUp({ code, preventDefault() {} })
@@ -62,7 +65,9 @@ page.snapshot = {
 page.mode = 'online'
 page.renderRows()
 capture('bots')
-press(up)
+press(down)
+capture('focus', true)
+press(up, up)
 capture('refresh')
 press(down, enter)
 capture('chats')
@@ -72,7 +77,9 @@ press(down)
 capture('continued')
 press(up, up)
 capture('user')
-press(down, enter, down)
+press(down, enter)
+capture('options', true)
+press(down)
 capture('actions')
 press(enter)
 capture('voice')
@@ -80,7 +87,9 @@ press(enter)
 capture('review')
 press(down)
 capture('review-end')
-press(enter, down)
+press(enter)
+capture('safe', true)
+press(down)
 capture('confirm')
 assert.equal(writes, 0)
 press(enter)
@@ -102,14 +111,29 @@ mkdirSync('docs/screens', { recursive: true })
 mkdirSync('.local', { recursive: true })
 const dir = mkdtempSync('.local/screens-')
 try {
-  for (const [name, data] of screens) {
-    const view = file.replace(setup, () => '\nexport default { data: ' + data + ' }\n')
-    writeFileSync(dir + '/screen.ink', view)
-    execFileSync(process.env.INK_OPEN || 'ink-open', ['--headless', '--theme', 'yodaos-sprite-greenonly',
-      '--window-size', '480,352', '--screenshot=docs/screens/' + name + '.png', dir + '/screen.ink'],
-      { stdio: 'pipe', timeout: 10000 })
+  if (animated) {
+    const { renderMotion } = await import('./motion.mjs')
+    renderMotion(dir, file, setup, screens)
+  } else {
+    renderStills()
   }
-  console.log('Captured ' + screens.size + ' synthetic Ink screens at 480 × 352.')
 } finally {
   rmSync(dir, { recursive: true })
+}
+
+function renderStills() {
+  for (const [name, data] of screens) {
+    const view = file.replace(setup, () => '\nexport default { data: ' + data + ' }\n')
+      .replace(/animation:[^;]+;/g, 'animation:none;')
+    writeFileSync(dir + '/screen.ink', view)
+    // The first presented frame may still be decoding local vectors. Ink
+    // always writes a final screencast frame when the capture period ends.
+    const frames = dir + '/' + name
+    execFileSync(process.env.INK_OPEN || 'ink-open', ['--headless', '--theme', 'yodaos-sprite-greenonly',
+      '--window-size', '480,352', '--timeout', '1200', '--screencast-frame-interval-ms', '300',
+      '--screencast=' + frames, dir + '/screen.ink'], { stdio: 'pipe', timeout: 10000 })
+    const last = JSON.parse(readFileSync(frames + '/screencast.json')).frames.at(-1)
+    writeFileSync('docs/screens/' + name + '.png', readFileSync(frames + '/' + last.file))
+  }
+  console.log('Captured ' + screens.size + ' synthetic Ink screens at 480 × 352.')
 }
