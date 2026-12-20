@@ -1,46 +1,60 @@
-# RG 验收记录
+# RG hardware test report
 
-2026-12-21，上海时间。本机为桌面 Orca 1.4.313，固定源码 be7fd366。RG 设备 product 为 glasses，Assist Server 1.32.0，真机日志显示 Ink 0.22.0-rc.20261215205547，实例大小 480 × 352。测试未安装或清空应用，未改 Android Host、Ink、Orca、网络监听或系统权限。
+On 21 December 2026, Rokid Glasses and Orca Desktop 1.4.313 both reported **eight bots**. The HUD showed **Needs You 0**. The glasses ran an AIUI debug page over USB. The test covered a real Mobile pairing and list retrieval using a QR image generated in memory. The camera permission check failed before optical scanning could begin.
 
-| 验收项 | 结果 | 证据 |
-| --- | --- | --- |
-| 相机光学扫码 | **受阻** | [手机配对引导](final-guide.png) 已显示。Enter 后 [相机未授权](final-scan.png)。调试单页没有完整包的 app.json，getUserMedia 与独立 wx 相机探针均返回 NotAllowedError，无授权弹窗。没有拍下主人屏幕。 |
-| 内存二维码 | **通过** | 真实 BarcodeDetector 先从完全合成的 ImageBitmap 读回测试文本。再在眼镜内存中将官方 mobile 链接编码成纠错 M、4 像素每模块的二维码，经同一 readFrame 和 BarcodeDetector 解码，读码后才传入连接层。未显示或保存图像或码值。 |
-| 直连传输 | **USB 通过，Wi-Fi 未测** | 眼镜 wlan0 DOWN、无默认网络。adb reverse 将眼镜回环端口直接转到原本已监听的桌面 Orca 6768。另一条独立映射只向 Unix 套接字交付临时加密邀请，未转发业务。局域网需要眼镜可达 QR 中的地址，仍需另验。 |
-| 主机校验与认证 | **通过** | 由 RG 生成随机密钥和 nonce，完成 direct 上下文、固定主机公钥校验和 E2EE v2。只有成功打开绑定本轮握手的加密确认后才进入 negotiate。主机本次 Mobile 条目出现 lastSeenAt。 |
-| 主机状态 | **通过** | 眼镜 status.get 解析到 1.4.313、RPC v3、bots.mobile.v1。本机官方 status 命令报告 reachable、1.4.313 且含相同能力。 |
-| 列表与摘要 | **通过** | 首次 8 个，刷新 8 个，Needs You 合计 0。先确认本地没有其他已保存的环境，再用官方 bot list 统计，本地 8、远程 0。Bot 主目录数量含未纳入当前列表的目录，不作为对照。非零数值另用离线夹具验证。 |
-| 真实渲染和输入 | **通过系统注入按键** | [第 1 行](list.png) → 连续四次向下 → [第 5 行](list2.png) → 向上到第 4 行 → Enter 再读列表 → [Back 断开](disconnected.png)。ADB 向实际 RG 输入系统注入 Android 按键 20、19、66、4。未由佩戴者手势复核。 |
-| 完整 AIX | **构建、离线执行通过，真机安装未测** | 标准 aix install 的成功路径会将应用加入手机发布队列，未执行。真机通过 aix launch-page 加载纯 AIUI 单页，协议测试页仅替换帧来源并增加脱敏状态跟踪。正式 AIX 不含测试入口。 |
-| 离线回归 | **26 / 26 通过** | [完整输出](offline.txt) 包含错误公钥、降级、无随机源、认证、重放、乱序、拒绝 RPC、超时、隐藏、迟到相机等用例。另核对包中 6 个文件、权限、正式脚本无测试路径，并直接执行包内页面脚本的离线互通测试。 |
+[Project overview](../README.md) · [USB test procedure](USB.md) · [Offline test output](offline.txt)
 
-## 真机事件
+## Setup
 
-以下为内存二维码测试的脱敏事件。数字是测试页内 monotonic 毫秒数，来自 performance.now() 四舍五入。每个事件只记枚举、版本、行号及总数。没有导出原始日志。此前另有一轮跳过二维码编码、直接将内存邀请送入解析器，也返回相同列表。
+- RG, product `glasses`, Assist Server 1.32.0, Ink `0.22.0-rc.20261215205547`. The HUD occupied 480 × 352 pixels on a 480 × 640 capture.
+- Desktop protocol sources pinned to [Orca v1.4.313](../vendor/orca/README.md), revision `be7fd366`. No changes to Orca, Ink, the Android host, system permissions or network listeners.
+- The host already listened on port 6768. The glasses had no active Wi-Fi route. One `adb reverse` mapping connected the glasses directly to that port. A separate mapping delivered an encrypted, temporary invitation through a private Unix socket. The desktop helper did not authenticate or make RPC calls on behalf of the glasses.
 
-| 毫秒 | 眼镜侧事件 |
+## Results
+
+| Check | Observation |
+| --- | --- |
+| Optical capture | The [pairing guide](final-guide.png) appeared. Enter produced [permission denied](final-scan.png). Both `getUserMedia` and a separate camera probe returned `NotAllowedError` without a prompt. A single-page launch lacks the full manifest. No desktop screen was photographed. |
+| QR decoding | The native `BarcodeDetector` first read synthetic text. The test page then encoded the real Mobile invitation as an in-memory `ImageBitmap` with error correction level M and four pixels per module. The production `readFrame` path decoded it. No QR image or invitation was displayed or saved. |
+| Authentication | The glasses generated fresh keys and a nonce, verified the pinned desktop key in the direct context and accepted the encrypted E2EE v2 confirmation bound to the handshake. The new Mobile entry had a `lastSeenAt` value. |
+| Host status | `status.get` returned app version 1.4.313, RPC v3 and `bots.mobile.v1`. The local Orca CLI reported a reachable host with the same version and capability. |
+| Bot list | Both the initial request and refresh returned eight bots with **Needs You 0**. After checking that there were no saved remote environments, the official CLI returned eight local bots and zero remote bots. Offline fixtures cover nonzero counts. |
+| Display and input | [Row 1](list.png) → Down four times → [row 5](list2.png) → Up to row 4 → Enter to refresh → [Back to disconnect](disconnected.png). Android key codes 20, 19, 66 and 4 were injected on the RG. |
+| Package | The device ran a single page via `aix launch-page`. The test build replaced the image source and added redacted event tracing. It did not install or clear an app. A successful `aix install` would have queued a phone upload. |
+| Offline checks | [26 tests passed](offline.txt). The archive contained six files, only camera and network permissions, and no test entry point. The bundled page also completed an offline session using Orca's desktop encryption code. |
+
+## Timing on the glasses
+
+The values below are rounded `performance.now()` readings in milliseconds from the in-memory QR run. Only stage names, versions, row indices, counts and timings were retained. An earlier run passed the in-memory invitation straight to the parser and returned the same list.
+
+| Time (ms) | Event |
 | ---: | --- |
-| 1876 | 合成二维码自检通过 |
-| 2814 / 2815 | 临时邀请已解密，启动图像生成与检测 |
-| 3642 | 识别到唯一结果，结束扫码阶段 |
-| 3800 / 3813 | 打开直连，发送 hello |
-| 4157 | ready 和主机公钥匹配，进入加密认证 |
-| 4175 | 已通过认证，声明空可选能力集 |
-| 4181 | 开始 status.get |
-| 4237 | 主机支持移动 Bot，开始 bots.list |
-| 4338 | 首次列表 8 个，Needs You 0，第 1 行 |
-| 6187 / 6671 / 7166 / 7653 | 依次到第 2、3、4、5 行 |
-| 8495 | 返回第 4 行 |
-| 8957 / 8990 | 重新读取并返回 8 个，保留第 4 行 |
-| 11606 | 主动断开，释放会话 |
+| 1,876 | Synthetic QR self-test passed |
+| 2,814 / 2,815 | Decrypted invitation and started image generation and detection |
+| 3,642 | Found one code and ended scanning |
+| 3,800 / 3,813 | Opened the direct connection and sent hello |
+| 4,157 | Verified ready and the desktop public key, then started encrypted authentication |
+| 4,175 | Authenticated and advertised an empty optional capability set |
+| 4,181 | Requested `status.get` |
+| 4,237 | Confirmed mobile bot support and requested `bots.list` |
+| 4,338 | Received eight bots, zero pending items, row 1 selected |
+| 6,187 / 6,671 / 7,166 / 7,653 | Moved to rows 2, 3, 4 and 5 |
+| 8,495 | Returned to row 4 |
+| 8,957 / 8,990 | Refreshed eight bots and retained row 4 |
+| 11,606 | Disconnected and released the session |
 
-从发送 hello 到进入能力协商为 362 毫秒，至首批列表数据可用为 525 毫秒。刷新往返约 33 毫秒。时间包含 JS 处理及状态更新，不是逐帧显示延时或 Wi-Fi 基准。
+In this run, authentication took **362 ms** from hello. List data arrived **525 ms** after hello. Refresh took **33 ms**. These intervals include JavaScript processing and state updates. They do not measure display latency or Wi-Fi performance.
 
-截图取自 RG 合成屏幕 480 × 640，黑色余量和底部白字属于系统。列表正文区域在内存中遮除后才写入文件。遮除前四行名称区域内绿色通道大于 130 的像素数分别为 [351, 764, 645, 811] 和 [811, 896, 851, 384]，验证实机已绘制文字及切换窗口。截图没有配对信息、二维码或真实 Bot 名。
+## Reading the evidence
 
-## 清理与差异
+The screenshots include system margins and a system navigation hint below the HUD. Bot name regions were masked in memory before saving. Before masking, the four name regions contained 351, 764, 645 and 811 pixels with a green channel above 130 in the first capture, then 811, 896, 851 and 384 in the second. The counts show that the device drew text and changed the visible rows.
 
-- 调试前后 AIUI Developer Mode 均为 disabled，0 个动态 Widget，常驻 Widget、已装 Agent 和 Widget 配置版本相同。切换会递增环境 epoch。临时 .ink 源按内容校验后从调试暂存区清理，reverse 列表为空。
-- 早期两次使用 adb 37.0.3 自动分配的 tcp:0 reverse 端口时，ADB 主机进程报 disallowed connect 并重启，USB 临时离线。改为显式的独立空闲端口配合 --no-rebind 后连续两轮通过，没有修改 adb 或系统设置。
-- 首个失败回合的新增未使用条目已清除。两轮成功测试均对本轮新建的设备 ID 执行撤销，重新查询确认已消失。测试前后的 Mobile 设备列表一致、无新增未使用邀请。未旋转、撤销或读取其他设备密钥。正常扫码不会替用户撤销主机授权，撤销步骤见 [使用说明](../README.md)。
-- 最终构建保留布尔字面量以让 AIX 静态核对权限，并将最低引擎声明设为本次设备 RC。真机运行的是同一页面逻辑的调试构建，最终归档在 Node 中复验。复测脚本整理了设备选择、自动检查和暂存清理，未在整理后额外创建真实配对。光学取景、前台转后台的实际机型差异、Wi-Fi、WSS、重连及长时间使用仍需后续实测。
+[SHA256SUMS](SHA256SUMS) identifies the original local build. Generated files are excluded from Git. AIX creates a fresh `VERSION` when packing, so a rebuilt archive can have a different digest even when the page bytes match. The [release check](../scripts/inspect_release.py) compares the packaged page to the standalone page from the same build.
+
+## Cleanup and limits
+
+- Developer mode was off before and after testing. There were no dynamic widgets. Resident widgets, widget configuration version and installed agents were unchanged. Switching modes advanced the runtime epoch. Temporary page files were removed after checking their hashes. No reverse mappings remained.
+- On two early attempts, automatic `tcp:0` allocation with ADB 37.0.3 triggered a `disallowed connect` error, a host process restart and a temporary USB disconnect. Two subsequent runs succeeded with distinct explicit ports and `--no-rebind`. No ADB or system settings were changed.
+- The unused entry from the first failed attempt was removed. Both successful test pairings were revoked and their absence confirmed. The original Mobile records were unchanged. For regular use, [revoke the desktop record separately](../README.md#privacy-and-revocation).
+- The final build kept boolean literals for permission analysis and set the minimum Ink version to the tested release candidate. The final archive was checked in Node.js. The USB harness was subsequently refined for device selection, safety checks and cleanup without creating another real pairing.
+- Optical scanning, Wi-Fi, WSS, physical gestures, full installation, device-specific background behavior, reconnection and long sessions remain unverified.
