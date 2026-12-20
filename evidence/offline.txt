@@ -1,0 +1,76 @@
+
+> orca-glasses@0.1.0 verify
+> npm test && npm run build && python3 scripts/inspect_release.py && node scripts/test.mjs --packed
+
+
+> orca-glasses@0.1.0 test
+> node scripts/test.mjs
+
+✔ camera permission error, retry, no capture on show or after hide (1.667042ms)
+✔ late camera grant after unload releases tracks without scanning (0.332916ms)
+✔ late detection after back closes bitmap, does not connect (0.217833ms)
+✔ zero and multiple codes release resources, never display rawValue (0.327208ms)
+✔ four visible rows, navigation bounds, refresh and disconnect (0.422375ms)
+✔ hide invalidates pending state and clears any bot data (0.124625ms)
+✔ Orca 1.4.313 transcript and HKDF public fixture (2.5995ms)
+✔ only canonical explicit mobile direct offers, including UTF-8 (0.774208ms)
+✔ desktop interop, ordered mixed kinds, gap, reflection, tampering and replay (7.806834ms)
+✔ no socket without native entropy (7.804292ms)
+✔ ready rejects downgrade before auth (7.3755ms)
+✔ ready rejects key before auth (3.660292ms)
+✔ ready rejects echo before auth (3.819666ms)
+✔ ready rejects selection before auth (3.693ms)
+✔ ready rejects context before auth (3.684833ms)
+✔ no RPC after bad auth / plaintext (6.546917ms)
+✔ no RPC after bad auth / transcript (6.536458ms)
+✔ no RPC after bad auth / extra (6.254083ms)
+✔ no RPC after bad auth / oversized (6.23175ms)
+✔ no RPC after bad auth / binary (3.898709ms)
+✔ negotiation then status then list, refresh serialized, no other RPC or leaks (4.788542ms)
+✔ correlation enforced (3.769666ms)
+✔ no list without bots.mobile.v1 (3.625ms)
+✔ no list after protocol incompatibility or RPC refusal (3.634917ms)
+✔ refused capabilities cannot start a status RPC (3.602292ms)
+✔ a late auth reply cannot restart a timed out connection (5.595208ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 183.743541
+
+> orca-glasses@0.1.0 build
+> node scripts/build.mjs
+
+Starting source checks
+Scanning source files
+Loading WASM check engine
+Checking source structure, permissions, and JSON Schemas (4 files)
+Collecting diagnostics
+[passed] JSON syntax and text encoding (3 files)
+[passed] App, Page, Widget, and component structure
+[passed] JS/TS syntax (2 scripts)
+[passed] Permission declarations and direct API use
+[skipped] Page JSON Schemas (0 schemas) (skipped: no Page schemas checked)
+0 diagnostic(s)
+Scanning source files in dist/.stage-eyrifh
+Collected 4 source files
+Loading WASM engine
+WASM engine ready
+Creating WASM source builder
+Transferring files to WASM incrementally
+Finished transferring files to WASM
+Collecting source inputs
+Resolving engine range
+Preparing files for packaging
+Adding file: AGENTS.md
+Optimized app.js: 18 bytes -> 17 bytes (saved 1 bytes)
+Adding file: app.json
+Adding file: pages/home.ink
+Finalizing package archive
+Package created: dist/orca-glasses.aix (25.26 KB)
+Release checks passed. Six entries. One identical page. Camera and network only.
+SHA256 2dbf6f11d70334c802294e60f430f0ef6c22b3bbfcc852272360d3c18e30a5ed
+Packed setup passed offline scan, desktop authentication, RPC order, HUD data and hide cleanup.

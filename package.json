@@ -1,0 +1,21 @@
+{
+  "name": "orca-glasses",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/test.mjs",
+    "verify": "npm test && npm run build && python3 scripts/inspect_release.py && node scripts/test.mjs --packed",
+    "test:rg": "python3 scripts/rg.py"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.2",
+    "tweetnacl": "1.0.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.4",
+    "qrcode-generator": "1.4.4",
+    "ws": "8.18.3"
+  }
+}

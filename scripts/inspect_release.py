@@ -1,0 +1,32 @@
+"""Check only the release archive. Never open camera, device, or host data."""
+import hashlib
+import json
+import re
+from pathlib import Path
+from zipfile import ZipFile
+
+
+def verify(condition, what):
+    if not condition:
+        raise SystemExit("Release check failed: " + what)
+
+
+bundle = Path("dist/orca-glasses.aix")
+with ZipFile(bundle) as archive:
+    expected = {"AGENTS.md", "META-INF/aix/manifest.json", "VERSION", "app.js", "app.json", "pages/home.ink"}
+    verify(set(archive.namelist()) == expected and len(archive.namelist()) == len(expected), "unexpected files")
+    app = json.loads(archive.read("app.json"))
+    verify(app["pages"] == ["pages/home"] and set(app["permissions"]) == {"CAMERA", "INTERNET"}, "manifest")
+    page = archive.read("pages/home.ink")
+    verify(page == Path("dist/orca-glasses.ink").read_bytes(), "page mismatch")
+    for file in expected:
+        data = archive.read(file)
+        verify(not re.search(rb'OGHUD-|127\.0\.0\.1|qrcode-generator|console\.|localStorage|Math\.random|'
+                             rb'orca://pair\?code=[\w-]+|[a-f0-9]{48,128}\b(?=["\x27])' if file.endswith(".ink")
+                             else rb'orca://pair\?code=[\w-]+', data), "forbidden release strings")
+    for required in (b"BarcodeDetector", b"grabFrame", b"getRandomValues", b"e2ee_authenticated",
+                     b"runtime.clientCapabilities.update", b"status.get", b"bots.list",
+                     b"Lovecast Inc.", b"Paul Miller"):
+        verify(required in page, "missing production code or notices")
+    print("Release checks passed. Six entries. One identical page. Camera and network only.")
+    print("SHA256", hashlib.sha256(bundle.read_bytes()).hexdigest())

@@ -1,0 +1,12 @@
+node_modules/
+.local/
+dist/
+*.aix
+!app/.aix/
+app/.aix/*
+!app/.aix/agent-id
+__pycache__/
+.DS_Store
+*.log
+.env
+.env.*

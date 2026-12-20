@@ -1,0 +1,7 @@
+{
+  "name": "Orca Glasses",
+  "description": "扫码连接 Orca，查看 Bot 和待处理数量",
+  "pages": ["pages/home"],
+  "permissions": ["CAMERA", "INTERNET"],
+  "window": { "navigationBarTitleText": "Orca Glasses", "viewport": { "width": "device-width" } }
+}
