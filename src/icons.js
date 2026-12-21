@@ -10,6 +10,8 @@ function vector(width, height, shapes, viewBox = '0 0 ' + width + ' ' + height) 
 }
 
 const paths = {
+  desktop: 'M4 4H20Q22 4 22 6V15Q22 17 20 17H4Q2 17 2 15V6Q2 4 4 4ZM12 17V21M8 21H16',
+  status: 'M2 12H7L10 4L14 20L17 12H22',
   scan: 'M3 9V5Q3 3 5 3H9M15 3H19Q21 3 21 5V9M21 15V19Q21 21 19 21H15M9 21H5Q3 21 3 19V15M3 12H21',
   code: 'M3 3H9V9H3ZM15 3H21V9H15ZM3 15H9V21H3ZM15 15H18V18H21M21 14V15M14 20V21M18 21H21',
   bot: 'M12 3V6M9 3H12M7 6H17Q21 6 21 10V16Q21 20 17 20H7Q3 20 3 16V10Q3 6 7 6M9 12V14M15 12V14M1 12V14M23 12V14',
@@ -47,6 +49,9 @@ for (const [name, path] of Object.entries(paths)) {
 icons.orca = vector(126, 80, '<path fill="#00ff00" stroke="none" d="' + markPath + '"/>', markViewBox)
 icons.reticle = vector(128, 128, '<path stroke-width="4" d="M3 36V21Q3 3 21 3H36M92 3H107Q125 3 125 21V36M125 92V107Q125 125 107 125H92M36 125H21Q3 125 3 107V92"/>')
 icons.beam = vector(108, 8, '<path stroke-width="2.5" d="M2 4H106"/>')
+const corners = 'M4 36V20Q4 4 20 4H36M148 4H164Q180 4 180 20V36M180 148V164Q180 180 164 180H148M36 180H20Q4 180 4 164V148'
+icons.finder = vector(184, 184, '<path stroke="#000000" stroke-width="8" d="' + corners +
+  '"/><path stroke-width="4" d="' + corners + '"/>')
 icons.focus = vector(444, 52, '<rect x="1" y="1" width="442" height="50" rx="12" fill="#00ff00" fill-opacity=".15" stroke-width="2" stroke-opacity=".82"/>')
 
 // Cut the up arrow and check out of filled circles, even on a tint-only display.

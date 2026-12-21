@@ -13,7 +13,11 @@ const spoken = 'Turn the demo plan into a checklist. Start with a rehearsal at n
   'Include a backup plan in case the connection drops. Leave five minutes for questions at the end.'
 const answer = '1. Rehearse at 9.\n2. Pack a spare charger.\n3. Keep an offline demo ready.\n4. Save five minutes for questions.'
 
+// Illustrate the viewfinder with the static scan icon. No camera image,
+// readable QR or invitation is ever used in the gallery or replay.
 const file = readFileSync('dist/orca-glasses.ink', 'utf8')
+  .replace(/<canvas ink:if="{{!previewSrc}}"[^>]*><\/canvas>/,
+    '<image src="{{icons.code}}" style="position:absolute;left:143px;top:52px;width:130px;height:130px;opacity:0.46;"></image>')
 const setup = file.match(/<script setup>([\s\S]*?)<\/script>/)[1]
 const { default: page } = await import('data:text/javascript;base64,' + Buffer.from(setup).toString('base64'))
 const animated = process.argv.includes('--motion')
@@ -33,12 +37,38 @@ page.setData = patch => Object.assign(page.data, patch)
 page.onLoad()
 page.onShow()
 capture('pair')
+globalThis.wx = { media: { createCameraContext() { throw Error('No camera in gallery') } } }
 page.progress('detect')
 capture('scan')
+page.progress('wide')
+capture('wide')
+delete globalThis.wx
 page.error('denied')
 capture('permission')
+const media = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+Object.defineProperty(navigator, 'mediaDevices', {
+  configurable: true, value: { enumerateDevices: async () => [{ kind: 'videoinput' }] }
+})
+page.cameraProblem({ name: 'NotFoundError' })
+capture('recovery')
+await new Promise(resolve => setTimeout(resolve, 1300))
+assert.equal(page.data.label, 'Camera detected')
+capture('retry')
+if (media) Object.defineProperty(navigator, 'mediaDevices', media)
+else delete navigator.mediaDevices
+page.progress('code')
+page.error('relay')
+capture('relay')
+page.progress('dial')
+capture('connect')
+page.error('network')
+capture('unreachable')
 page.progress('auth')
 capture('authenticate')
+page.progress('status')
+capture('status')
+page.progress('list')
+capture('loading')
 
 const chats = [
   { name: 'Friday demo', writable: true },

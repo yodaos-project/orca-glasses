@@ -13,15 +13,25 @@ An independent, experimental AIUI client for the 480 × 352 monochrome HUD. The 
   </picture>
 </p>
 
-*Ink preview with fictional chats and a simulated English draft. Live dictation is configured for Mandarin. [See the hardware tests](evidence/phase2/README.md).*
+*Ink preview with an illustrated camera view, fictional chats and a simulated English draft. Live dictation is configured for Mandarin. [See the hardware tests](#hardware-results).*
 
 ## Pair and navigate
 
-Open **Settings → Mobile** on a trusted Orca desktop. Choose a local direct connection the glasses can reach. Tap to scan one invitation. Scanning stops after a match, ten frames or 16 seconds.
+1. Connect the glasses and desktop to the same LAN. In **Settings → Mobile** on your trusted desktop, choose **Local only** and select the computer’s reachable LAN address. Orca Glasses cannot use [Orca Relay](https://orca.dev/docs/mobile#pairing), even when the code also includes a direct address.
+2. Tap **Scan**, center the entire code and hold still. The preview stays live while you move. A live scan ends after a match, an error or 16 seconds. Double tap to cancel.
+3. If the code looks small, move closer or enlarge it on the desktop. Where available, tap **Wide** once in the viewfinder for a high-quality, single-frame scan. The preview closes for this shot. Hold still until it finishes.
+4. The five icons track code recognition, the desktop connection, authentication, compatibility checks and bot loading. A check mark means the step succeeded. If a step fails, the HUD shows where it stopped. Tap **Retry** to scan again.
 
 <p>
   <a href="docs/screens/pair.png"><img src="docs/screens/pair.png" width="376" alt="Pairing guide for a local Orca Mobile invitation"></a>
-  <a href="docs/screens/chats.png"><img src="docs/screens/chats.png" width="376" alt="Existing conversations with Friday demo selected and a closed chat below"></a>
+  <a href="docs/screens/scan.png"><img src="docs/screens/scan.png" width="376" alt="Viewfinder with a placeholder icon inside the scan brackets"></a>
+</p>
+
+*The viewfinder illustration uses a static icon to keep pairing codes private. On the glasses, the brackets sit over the camera feed.*
+
+<p>
+  <a href="docs/screens/connect.png"><img src="docs/screens/connect.png" width="376" alt="Code scanned. Connecting to the desktop at step two"></a>
+  <a href="docs/screens/authenticate.png"><img src="docs/screens/authenticate.png" width="376" alt="Desktop key verified. Authenticating at step three"></a>
 </p>
 
 Read the controls along the bottom edge. **One ring** means tap, **two rings** mean double tap and **chevrons** indicate swipe. The adjacent icon shows what the gesture does. The corresponding keys are **Enter**, **Backspace** and **Up / Down**.
@@ -58,15 +68,24 @@ The reader shows user, assistant and system text. It marks images and shortened 
 An accepted or queued message may still be waiting for a reply. If delivery is uncertain or the host only reports a record, **check the desktop before sending anything else**. The client never resends automatically.
 
 <details>
-<summary>12 more screens · scanning, refresh, paging, voice controls, delivery and errors</summary>
+<summary>More screens · desktop checks, connection errors, chat navigation and delivery</summary>
 
 <p>
-  <a href="docs/screens/scan.png"><img src="docs/screens/scan.png" width="376" alt="Scanner waiting for one trusted QR code"></a>
-  <a href="docs/screens/authenticate.png"><img src="docs/screens/authenticate.png" width="376" alt="Encrypted authentication in progress"></a>
+  <a href="docs/screens/status.png"><img src="docs/screens/status.png" width="376" alt="Authenticated. Reading desktop status at step four"></a>
+  <a href="docs/screens/loading.png"><img src="docs/screens/loading.png" width="376" alt="Desktop ready. Loading bots at step five"></a>
+</p>
+
+<p>
+  <a href="docs/screens/relay.png"><img src="docs/screens/relay.png" width="376" alt="Relay code rejected with instructions to choose Local only"></a>
+  <a href="docs/screens/unreachable.png"><img src="docs/screens/unreachable.png" width="376" alt="Unreachable desktop with a reminder to check Wi-Fi and the LAN address"></a>
 </p>
 
 <p>
   <a href="docs/screens/refresh.png"><img src="docs/screens/refresh.png" width="376" alt="Refresh selected above the first bot"></a>
+  <a href="docs/screens/wide.png"><img src="docs/screens/wide.png" width="376" alt="Wide scan in progress with a reminder to hold still"></a>
+</p>
+<p>
+  <a href="docs/screens/chats.png"><img src="docs/screens/chats.png" width="376" alt="Existing conversations with Friday demo selected and a closed chat below"></a>
   <a href="docs/screens/empty.png"><img src="docs/screens/empty.png" width="376" alt="A bot with no existing chats"></a>
 </p>
 
@@ -87,6 +106,11 @@ An accepted or queued message may still be waiting for a reply. If delivery is u
 
 <p>
   <a href="docs/screens/permission.png"><img src="docs/screens/permission.png" width="376" alt="Camera access denied with an option to retry"></a>
+  <a href="docs/screens/recovery.png"><img src="docs/screens/recovery.png" width="376" alt="Waiting for the system camera to return with scanning paused"></a>
+</p>
+
+<p>
+  <a href="docs/screens/retry.png"><img src="docs/screens/retry.png" width="376" alt="Camera detected with a prompt to tap Retry"></a>
   <a href="docs/screens/disconnected.png"><img src="docs/screens/disconnected.png" width="376" alt="Disconnected and ready to pair again"></a>
 </p>
 
@@ -101,7 +125,7 @@ npm ci --no-audit --no-fund
 npm test
 ```
 
-Expect **66 passed, 0 failed**. The suite covers encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
+Expect **80 passed, 0 failed**. The suite covers motion gating, preview cleanup, wide scans, camera recovery, pairing errors, encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
 
 ## Build the AIX package
 
@@ -129,9 +153,11 @@ The app targets an interactive AIUI host running Ink `>=0.22.0-rc.20261215205547
 
 | Permission | Purpose |
 | --- | --- |
-| `CAMERA` | Detect the QR code in memory. Release frames and stop capture before connecting. |
+| `CAMERA` | Show a live viewfinder and sample frames for QR detection. An explicit **Wide** tap stops that track and requests one image in memory. No image is saved or uploaded. |
 | `INTERNET` | Connect directly to the desktop. The host’s speech service may also use the network. |
 | `RECORD_AUDIO` | Let Ink capture speech when you choose voice reply or re-record. The recognition provider may process audio remotely. |
+
+During scanning, the [motion check](src/scanner.js) uses the glasses’ gyroscope to pause decoding as you turn. It keeps no motion history and stops when scanning ends. Missing or stale readings fall back to timed scanning.
 
 Keep invitations, conversations and raw logs out of issue reports. The app keeps credentials, drafts and history in memory. It cancels recognition when hidden. JavaScript cannot guarantee immediate erasure of every copy. Confirmed text can remain on the desktop and with the bot’s provider.
 
@@ -142,6 +168,7 @@ Keep invitations, conversations and raw logs out of issue reports. The app keeps
 The HUD adapts [Orca Mobile’s type and spacing](https://github.com/stablyai/orca/tree/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/mobile/src/ui/theme) to a single green channel. Initials stand in for bot avatars. [Short transitions](https://github.com/stablyai/orca/blob/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/mobile/src/ui/motion/motion-tokens.ts) move the selection while message text stays still.
 
 - [The page](src/page.js) handles the foreground session and [Ink layout](app/pages/home.ink). [The reader](src/reader.js) keeps each [speech draft](src/speech.js) tied to one bot, chat and history checkpoint.
+- The native video preview runs separately from detection. When available, a 20 Hz gyroscope checks for 200 ms of steady aim. Automatic scans start at least 650 ms apart, with one decode at a time. The canvas fallback can draw new frames during a slow decode. **Wide** uses the separate AIUI camera context because [Ink 0.22’s Android video track](https://github.com/jsar-project/ink/blob/3a8471a88bf3247e26af78e5c40fa5c30269aa90/android/ink/src/main/java/com/rokid/jsui/ink/impl/DefaultMediaCapability.kt#L452-L495) forwards only the quality setting for track photos.
 - [The protocol adapter](src/protocol.js) pins the desktop key from the Mobile invitation. It requires secure randomness and E2EE v2 over WebSocket. [The client](src/client.js) negotiates capabilities, reads status and lists bots. Browsing uses `bots.chatTree` and `agentSession.history`.
 - [A confirmed send](src/sessions.js) uses `agentSession.send` with one operation ID, payload fingerprint and runtime fence. After an ambiguous response, a supporting host can receive one `agentSession.sendRecorded` query for that ID. The app never creates a chat, approves requests or drives a terminal.
 
@@ -149,9 +176,14 @@ The HUD adapts [Orca Mobile’s type and spacing](https://github.com/stablyai/or
 
 | Test | What ran on RG |
 | --- | --- |
+| **Local only over LAN** | The wearer scanned the QR code in Orca Desktop and confirmed that pairing worked on the updated RG app. The desktop recorded a new authenticated Mobile connection. This test used no USB forwarding. |
 | [Pairing and discovery](evidence/README.md) | The original build read an in-memory QR image, authenticated over USB via `adb reverse` and matched all eight bots on Orca Desktop 1.4.313. |
 | [History and replies](evidence/phase2/README.md) | An earlier layout ran with simulated speech and an isolated host. It accepted one confirmed write, displayed a scripted reply and disconnected. |
-| Current layout | The English UI and animations were rendered in desktop Ink. The packed page passed the offline test. Device performance and physical gestures remain unverified. |
+| Installed release (`dcb2a90`) | The wearer scanned a real Orca Mobile code from a Mac display. The desktop confirmed authentication over USB. The temporary pairing was revoked after disconnect. |
+| Viewfinder and pairing progress | After the AIX update, RG again scanned a real code and authenticated over USB. The connection later closed. The desktop confirmed use of the new pairing, which was then revoked. No live screen was recorded. |
+| Motion and QR density | An isolated RG page received gyroscope events. In a 1280 × 720 memory-only image, a 105-module test symbol failed at 130 pixels wide (737 ms) and decoded at 240 pixels (110 ms). These single observations measure decoder time only. Optical performance depends on distance, focus and lighting. |
+| Camera availability | During RG testing, all ten observed camera provider exits followed an ADB camera service diagnostic query by less than 300 ms. The camera disappeared for about ten seconds each time. Two retries during the first outage failed before a video track could open. Avoid querying the camera service while testing. |
+| Updated viewfinder | After the video event fix, RG requested one frame per second for four consecutive seconds, then stopped the video track and requested a **Wide** shot. These counts measure frame requests across the Ink bridge. They do not measure the display frame rate. |
 
 <details>
 <summary>Earlier RG captures · simulated history and confirmation</summary>
@@ -165,14 +197,18 @@ The SIM mark identifies the isolated test. The white hint below the HUD belongs 
 
 </details>
 
-The debug page lacked camera permission. RG exposed the recognition API and advertised audio formats. Optical scanning, live dictation, permission prompts, real desktop chat reads and writes, Wi-Fi, WSS, physical gestures and full installation remain unverified.
+The standalone debug page lacked camera permission. The installed AIX could use the camera. The [packed test](test/packed.js) checked preview cleanup and all five steps offline. Preview frame rate, the cause of the earlier USB disconnect, live dictation, real desktop chat reads and writes, WSS and the full gesture set remain unverified.
 
 The [isolated RG test](evidence/phase2/README.md#repeat-the-isolated-rg-test) uses fictional data. The separate [pairing procedure](evidence/USB.md) creates and revokes a real Mobile pairing. Both require an authorized idle device.
 
 ## Troubleshooting
 
+- **Blank screen after an update** — If Ink reports `AgentConflict: package generation is still in use`, close the previous app view and its workers before reopening. A successful installation can still leave an older version active. See [Ink’s package lifecycle notes](https://github.com/jsar-project/ink/blob/3a8471a88bf3247e26af78e5c40fa5c30269aa90/crates/ink-process/README.md).
 - **Camera or microphone denied** — Use a host with normal permission prompts. A standalone debug page can lack manifest permissions.
-- **Invitation rejected** — Use a fresh, direct Mobile invitation from your own desktop. Check the local route and the desktop identity. Keep public access disabled.
+- **Waiting for camera** — The app has stopped capture and checks the system device list for up to 12.5 seconds. Tap **Retry** when **Camera detected** appears. If the camera stays unavailable, close the view and wait for the system camera to recover. The app never reopens it automatically.
+- **Relay isn’t supported** — Generate a fresh **Local only** code in **Settings → Mobile**. Keep public access disabled.
+- **Can’t reach desktop** — Check that the glasses have a Wi-Fi address and can reach the selected desktop interface. Guest networks may isolate clients. The USB test uses a separate temporary port mapping and its own code.
+- **No preview** — If the host cannot play live video, the app draws sampled camera frames instead. If neither preview works, detection can still run until the scan times out.
 - **No chats** — Check `bots.mobile.v1` and negotiated `agent-session.structured.v1`. Create an ordinary chat on the desktop if needed.
 - **No voice option** — Refresh the latest history. Only open, unshared home or side chats with a current runtime fence allow replies. For recognition errors, try a shorter utterance. Drafts over 2,048 UTF-16 code units are rejected in full.
 

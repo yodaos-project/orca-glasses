@@ -24,14 +24,18 @@ with ZipFile(bundle) as archive:
         verify(not re.search(rb'OGHUD-|127\.0\.0\.1|qrcode-generator|console\.|localStorage|Math\.random|'
                              rb'orca://pair\?code=[\w-]+|[a-f0-9]{48,128}\b(?=["\x27])' if file.endswith(".ink")
                              else rb'orca://pair\?code=[\w-]+', data), "forbidden release strings")
-    for required in (b"BarcodeDetector", b"grabFrame", b"getRandomValues", b"e2ee_authenticated",
+    for required in (b"BarcodeDetector", b"grabFrame", b"createObjectURL", b"revokeObjectURL",
+                     b"Gyroscope", b"createCameraContext", b'takePhoto({mode:"wide",quality:"high",enableSystemPreview:false})',
+                     b"<video", b"<canvas", b"getRandomValues", b"e2ee_authenticated",
                      b"runtime.clientCapabilities.update", b"status.get", b"bots.list",
                      b"agent-session.structured.v1", b"SpeechRecognition", b"zh-CN", b"bots.chatTree", b"agentSession.history",
                      b"agentSession.send", b"agentSession.sendRecorded", b"Orca Glasses contributors",
                      b"Lovecast Inc.", b"Paul Miller"):
         verify(required in page, "missing production code or notices")
     for forbidden in (b"bots.chat.open", b"bots.chats.seen", b"agentSession.create",
-                      b"agentSession.ensure", b"agentSession.respondTo", b"SIMHUD", b"demo-session"):
+                      b"agentSession.ensure", b"agentSession.respondTo", b"SIMHUD", b"demo-session",
+                      b"MediaRecorder", b"toDataURL", b"convertToBlob", b"saveImageToPhotosAlbum"):
         verify(forbidden not in page, "test path or disallowed RPC")
+    verify(page.count(b"takePhoto(") == 1, "only the explicit wide scan may request a still")
     print("Release checks passed. Six entries. One identical page. Camera, microphone and network only.")
     print("SHA256", hashlib.sha256(bundle.read_bytes()).hexdigest())

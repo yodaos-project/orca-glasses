@@ -1,4 +1,4 @@
-import { parseOffer, newSession, authFrame, authenticated } from './protocol.js'
+import { parseOffer, offerError, newSession, authFrame, authenticated } from './protocol.js'
 import { readChats, readHistory, sendParams, outcome, titleOf } from './sessions.js'
 
 const MAX_FRAME = 1024 * 1024
@@ -51,6 +51,7 @@ export function readListing({ botsEnabled, bots, needsYou }) {
 // destination. A confirmed send consumes the current history checkpoint once.
 export function connect(input, notify) {
   let offer = parseOffer(input)
+  const rejection = offer ? null : offerError(input)
   input = null
   let session, socket, timer, status, deadline
   let listing, bot, chats, chat, history, cursor, operationId, lateSend
@@ -237,7 +238,7 @@ export function connect(input, notify) {
       return true
     }
   }
-  if (!offer) fail('offer')
+  if (!offer) fail(rejection)
   if (closed) return controls
   try { session = newSession(offer.publicKeyB64) } catch { fail('rng') }
   if (closed) return controls

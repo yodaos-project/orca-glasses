@@ -43,6 +43,19 @@ test('only canonical explicit mobile direct offers, including UTF-8', () => {
   for (const value of ['bad', '', code() + '=', code() + '&code=', code().repeat(100)]) assert.ok(!parseOffer(value))
 })
 
+test('a Relay code with or without a direct candidate is explained, never dialled', t => {
+  const original = globalThis.WebSocket
+  let dials = 0
+  globalThis.WebSocket = class { constructor() { dials++ } }
+  t.after(() => { globalThis.WebSocket = original })
+  for (const endpoint of [undefined, testOffer.endpoint]) {
+    const events = []
+    connect(code({ endpoint, relay: { name: 'private' } }), e => events.push(e))
+    assert.deepEqual(events, [{ state: 'error', reason: 'relay' }])
+  }
+  assert.equal(dials, 0)
+})
+
 test('desktop interop, ordered mixed kinds, gap, reflection, tampering and replay', () => {
   const c = newSession(hostKey)
   const d = desktop(c.hello)
@@ -150,6 +163,8 @@ test('negotiation then status then list, refresh serialized, no other RPC or lea
   reply('runtime.clientCapabilities.update', {})
   reply('status.get', status)
   reply('bots.list', listing)
+  assert.deepEqual(f.events.map(event => event.state),
+    ['dial', 'hello', 'auth', 'negotiate', 'status', 'list', 'online'])
   assert.equal(f.events.at(-1).listing.total, 2)
   f.control.refresh()
   f.control.refresh()

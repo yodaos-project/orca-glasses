@@ -7,7 +7,7 @@ import {
 
 // The camera accepts the canonical form emitted by 1.4.313's direct mobile offers.
 // Never surface URL, JSON or codec exceptions (some of them include input).
-export function parseOffer(input) {
+function decodeOffer(input) {
   try {
     if (typeof input !== 'string' || input.length > 8192) return null
     const match = /^orca:\/\/pair\?code=([A-Za-z0-9_-]+)$/.exec(input)
@@ -15,10 +15,23 @@ export function parseOffer(input) {
     const b64 = match[1].replace(/-/g, '+').replace(/_/g, '/')
     const bytes = decodeCanonicalBase64Bytes(b64 + '='.repeat((4 - b64.length % 4) % 4))
     if (!bytes) return null
-    const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch { return null }
+}
+
+// Only inspect a rejected code to offer actionable guidance. This path
+// cannot return a usable endpoint or pass credentials on to the client.
+export function offerError(input) {
+  const data = decodeOffer(input)
+  return data?.v === 2 && data.scope === 'mobile' && 'relay' in data ? 'relay' : 'offer'
+}
+
+export function parseOffer(input) {
+  try {
+    const data = decodeOffer(input)
+    if (!data || data.v !== 2 || data.scope !== 'mobile' || 'relay' in data) return null
     const { endpoint, publicKeyB64, deviceToken, pairedDeviceId } = data
-    if (data.v !== 2 || data.scope !== 'mobile' || 'relay' in data ||
-        typeof deviceToken !== 'string' || !/^[0-9a-f]{48,128}$/.test(deviceToken) ||
+    if (typeof deviceToken !== 'string' || !/^[0-9a-f]{48,128}$/.test(deviceToken) ||
         (pairedDeviceId !== undefined && (typeof pairedDeviceId !== 'string' ||
          !pairedDeviceId || pairedDeviceId.length > 128)) ||
         typeof publicKeyB64 !== 'string' || publicKeyB64.length !== 44 ||

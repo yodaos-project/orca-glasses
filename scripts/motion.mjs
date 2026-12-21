@@ -6,7 +6,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 // Give slower software renderers more frames, then restore native timing.
 const scale = 4
 const sequence = [
-  ['pair', 1300], ['scan', 1800], ['authenticate', 900], ['bots', 950],
+  ['pair', 1300], ['scan', 1800], ['connect', 850], ['authenticate', 850],
+  ['status', 750], ['loading', 750], ['bots', 950],
   ['focus', 520], ['bots', 480], ['chats', 850], ['history', 1500],
   ['options', 450], ['actions', 650], ['voice', 2400], ['review', 1700],
   ['review-end', 1500], ['safe', 600], ['confirm', 900], ['sending', 1050],

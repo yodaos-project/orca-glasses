@@ -16,25 +16,43 @@ const invitation = 'orca://pair?code=' + Buffer.from(JSON.stringify({
   deviceToken: token, endpoint: 'ws://127.0.0.1:6768'
 })).toString('base64url')
 
-let stopped = false, released = false, socket
+let stopped = false, released = false, revoked = false, socket
 const track = { stop() { stopped = true } }
+const stream = { getTracks: () => [track], getVideoTracks: () => [track] }
+URL.createObjectURL = value => {
+  assert.equal(value, stream)
+  return 'blob:local-viewfinder'
+}
+URL.revokeObjectURL = value => { revoked = value === 'blob:local-viewfinder' }
 Object.defineProperty(navigator, 'mediaDevices', {
-  value: { getUserMedia: async () => ({ getTracks: () => [track], getVideoTracks: () => [track] }) }
+  value: { getUserMedia: async () => stream }
 })
 globalThis.ImageCapture = class {
   async grabFrame() { return { close() { released = true } } }
 }
 globalThis.BarcodeDetector = class {
-  async detect() { return [{ rawValue: invitation }] }
+  async detect() {
+    assert.equal(page.data.previewSrc, 'blob:local-viewfinder')
+    return [{ rawValue: invitation }]
+  }
 }
 const sent = []
 globalThis.WebSocket = class {
-  constructor() { socket = this }
+  constructor() {
+    assert.ok(released && stopped && revoked)
+    assert.equal(page.data.previewSrc, '')
+    socket = this
+  }
   send(frame) { sent.push(frame) }
   close() { this.closed = true }
 }
 
-page.setData = patch => { Object.assign(page.data, patch) }
+const progress = []
+page.setData = patch => {
+  Object.assign(page.data, patch)
+  assert.ok(!JSON.stringify(page.data).includes(token))
+  if (patch.stages?.length) progress.push([patch.notice, patch.stages.findIndex(s => s.phase === 'current') + 1])
+}
 page.onLoad()
 page.onShow()
 await page.scan()
@@ -50,12 +68,17 @@ function press(...keys) {
   }
 }
 flush()
+assert.deepEqual(progress, [['Reading code', 1], ['Connecting to desktop', 2],
+  ['Verifying desktop', 3], ['Authenticating', 3], ['Checking compatibility', 4],
+  ['Reading desktop status', 4], ['Loading bots', 5]])
+assert.ok(page.data.connected)
 assert.equal(page.data.rows[0].name, '示例')
 assert.equal(page.data.rows[0].count, '1')
 assert.ok(!JSON.stringify(page.data).includes(token))
 const enter = 'Enter', up = 'ArrowUp', down = 'ArrowDown', back = 'Backspace'
 const text = () => page.data.notice || page.data.lines.map(line => line.text).join('')
 press(enter)
+assert.ok(!page.data.connected)
 assert.equal(page.data.rows.length, 2)
 press(enter)
 const first = text()
@@ -79,6 +102,7 @@ assert.deepEqual(desktop.calls, ['runtime.clientCapabilities.update', 'status.ge
   'bots.chatTree', 'agentSession.history', 'agentSession.send', 'agentSession.history'])
 press(back, back, up, enter)
 assert.equal(desktop.calls.at(-1), 'bots.list')
+assert.ok(!page.data.connected && progress.length === 7)
 page.onHide()
 assert.ok(!JSON.stringify(page.data).includes(answer))
 assert.ok(socket.closed && sent.length === 0 && page.data.rows.length === 0)

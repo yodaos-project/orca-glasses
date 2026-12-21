@@ -46,18 +46,38 @@ export default createPage()
       </view>
     </view>
 
-    <view ink:if="{{!showingList && !showingText}}" class="body center">
-      <view ink:if="{{effect === 'ready' || effect === 'sweep'}}" class="scan">
+    <view ink:if="{{effect === 'sweep'}}" class="body center">
+      <view class="finder">
+        <video ink:if="{{previewSrc}}" id="{{previewId}}" class="camera" src="{{previewSrc}}" autoplay muted
+          object-fit="contain" bindplaying="videoEvent" binderror="videoEvent"></video>
+        <canvas ink:if="{{!previewSrc}}" id="finder" class="camera" width="416" height="234"></canvas>
+        <image class="brackets" src="{{icons.finder}}"></image>
+        <image class="beam" src="{{icons.beam}}"></image>
+      </view>
+    </view>
+
+    <view ink:if="{{!showingList && !showingText && effect !== 'sweep'}}" class="body center">
+      <view ink:if="{{effect === 'ready'}}" class="scan">
         <image class="reticle" src="{{icons.reticle}}"></image>
-        <image ink:if="{{effect === 'ready'}}" class="qr" src="{{icons.code}}"></image>
-        <image ink:if="{{effect === 'sweep'}}" class="beam" src="{{icons.beam}}"></image>
+        <image class="qr" src="{{icons.code}}"></image>
+      </view>
+      <view ink:if="{{stages.length}}" class="journey">
+        <view ink:for="{{stages}}" ink:key="icon" class="milestone {{item.phase}}">
+          <view ink:if="{{item.line}}" class="link"></view>
+          <view class="node">
+            <image class="step-icon" src="{{icons[item.symbol]}}"></image>
+          </view>
+        </view>
       </view>
       <view ink:if="{{effect === 'listen'}}" class="meter">
         <image class="mic" src="{{icons.mic}}"></image>
         <view ink:for="{{dots}}" ink:key="id" class="dot {{item.speed}}"></view>
       </view>
-      <image ink:if="{{glyph && effect !== 'ready' && effect !== 'listen'}}" class="symbol {{effect}}" src="{{icons[glyph]}}"></image>
-      <text class="notice">{{notice}}</text>
+      <image ink:if="{{glyph && !stages.length && effect !== 'ready' && effect !== 'listen'}}" class="symbol {{effect}}" src="{{icons[glyph]}}"></image>
+      <view class="group">
+        <image ink:if="{{stages.length && effect === 'busy'}}" class="spinning" src="{{icons.spinner}}"></image>
+        <text class="notice">{{notice}}</text>
+      </view>
       <text class="desc" ink:if="{{subtitle}}">{{subtitle}}</text>
     </view>
 
@@ -68,10 +88,12 @@ export default createPage()
         <text ink:if="{{caption}}" class="label">{{caption}}</text>
       </view>
       <view class="group middle">
+        <image ink:if="{{connected}}" class="small" src="{{icons.check}}"></image>
+        <text ink:if="{{connected}}" class="label">Connected</text>
         <text ink:if="{{tip && !showingText}}" class="muted">{{tip}}</text>
-        <image ink:if="{{shortcut}}" class="gesture" src="{{icons.up}}"></image>
-        <image ink:if="{{shortcut}}" class="small" src="{{icons[shortcut]}}"></image>
-        <image ink:if="{{!shortcut && (showingText || showingList)}}" class="gesture" src="{{icons.swipe}}"></image>
+        <image ink:if="{{!connected && shortcut}}" class="gesture" src="{{icons.up}}"></image>
+        <image ink:if="{{!connected && shortcut}}" class="small" src="{{icons[shortcut]}}"></image>
+        <image ink:if="{{!connected && !shortcut && (showingText || showingList)}}" class="gesture" src="{{icons.swipe}}"></image>
       </view>
       <view ink:if="{{back}}" class="group">
         <image class="gesture" src="{{icons.double}}"></image>
@@ -123,7 +145,20 @@ export default createPage()
 .scan { position:relative; width:128px; height:128px; margin-bottom:8px; }
 .reticle { width:128px; height:128px; }
 .qr { position:absolute; top:32px; left:32px; width:64px; height:64px; }
-.beam { position:absolute; top:60px; left:10px; width:108px; height:8px; animation:sweep 1000ms ease-in-out infinite alternate both; }
+.finder, .camera { width:416px; height:234px; }
+.finder { position:relative; background-color:#001000; }
+.camera { opacity:0.76; }
+.brackets { --image-svg-tint:none; position:absolute; top:25px; left:116px; width:184px; height:184px; }
+.beam { position:absolute; top:113px; left:130px; width:156px; height:8px; animation:sweep 1200ms ease-in-out infinite alternate both; }
+.journey, .milestone, .node { display:flex; flex-direction:row; align-items:center; }
+.journey { height:64px; margin-bottom:20px; }
+.node { width:52px; height:52px; justify-content:center; border-radius:26px; box-sizing:border-box; }
+.link { width:30px; height:2px; background-color:#00b300; }
+.step-icon { width:32px; height:32px; }
+.pending { opacity:0.44; }
+.current .node, .failed .node { background-color:#003500; border:2px solid #00ea00; }
+.current .node { animation:land 180ms ease-out 1 both; }
+.spinning { width:24px; height:24px; animation:spin 600ms linear infinite; }
 .symbol { width:64px; height:64px; margin-bottom:12px; }
 .busy { width:52px; height:52px; animation:spin 500ms linear infinite; }
 .flight { animation:lift 300ms ease-out 1 both; }
@@ -139,7 +174,7 @@ export default createPage()
 .footer { position:relative; height:44px; }
 .middle { position:absolute; width:200px; left:122px; top:0; height:44px; justify-content:center; }
 @keyframes focus { from { transform:translateX(-4px); opacity:0.4; } to { transform:translateX(0px); opacity:1; } }
-@keyframes sweep { from { transform:translateY(-48px); } to { transform:translateY(48px); } }
+@keyframes sweep { from { transform:translateY(-74px); } to { transform:translateY(74px); } }
 @keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
 @keyframes pulse { from { transform:translateY(-5px) scale(0.72); opacity:0.56; } to { transform:translateY(5px) scale(1.22); opacity:1; } }
 @keyframes lift { from { transform:translateY(12px); opacity:0.45; } to { transform:translateY(0px); opacity:1; } }
