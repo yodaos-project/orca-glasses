@@ -57,8 +57,8 @@ function pairing(stage, failed = false) {
 const guide = {
   label: '', title: 'Orca Glasses', header: 'orca', badge: '', notice: 'Pair with Orca', glyph: 'code', effect: 'ready',
   subtitle: 'Settings → Mobile → Local only', tip: 'LAN only',
-  action: 'scan', caption: 'Scan', back: 'power', shortcut: '', rows: [], lines: [],
-  showingList: false, showingText: false, previewSrc: '', previewId: '', stages: [], connected: false
+  action: 'scan', caption: 'Scan', back: 'power', shortcut: '', rows: [], lines: [], markdown: '', messageTop: 0,
+  showingList: false, showingText: false, previewSrc: '', previewId: '', stages: [], connected: false, wakeReady: false
 }
 
 function stop(stream) {
@@ -384,6 +384,11 @@ export function createPage() {
         shortcut: canRead && this.index === 0 ? 'refresh' : '',
         back: 'power'
       })
+    },
+    onVoiceWakeup(event) {
+      // AIUI also delivers touch wakeups here. Leave those to the system.
+      if (!this.visible || this.mode !== 'online' || event?.keyword !== '乐奇' || event.defaultPrevented) return
+      this.reader?.wake(event)
     },
     onKeyUp(event) {
       if (!this.visible) return

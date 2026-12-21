@@ -41,6 +41,9 @@ export default createPage()
         <text class="index">{{tip}}</text>
       </view>
       <view class="track"><view ink:if="{{progress}}" class="progress" style="width:{{progress}}%;"></view></view>
+      <scroll-view ink:if="{{markdown}}" id="message-scroll" class="message-scroll" scroll-y="{{true}}" scroll-top="{{messageTop}}">
+        <streamdown class="markdown" content="{{markdown}}"></streamdown>
+      </scroll-view>
       <view ink:for="{{lines}}" ink:key="number" class="copy">
         <text class="words">{{item.text}}</text>
       </view>
@@ -90,6 +93,8 @@ export default createPage()
       <view class="group middle">
         <image ink:if="{{connected}}" class="small" src="{{icons.check}}"></image>
         <text ink:if="{{connected}}" class="label">Connected</text>
+        <image ink:if="{{wakeReady}}" class="small" src="{{icons.mic}}"></image>
+        <text ink:if="{{wakeReady}}" class="label">Say “乐奇”</text>
         <text ink:if="{{tip && !showingText}}" class="muted">{{tip}}</text>
         <image ink:if="{{!connected && shortcut}}" class="gesture" src="{{icons.up}}"></image>
         <image ink:if="{{!connected && shortcut}}" class="small" src="{{icons[shortcut]}}"></image>
@@ -139,6 +144,8 @@ export default createPage()
 .details { height:44px; }
 .track { height:2px; background-color:#003300; margin-bottom:12px; }
 .progress { height:2px; background-color:#00c600; }
+.message-scroll { width:444px; height:182px; overflow:hidden; }
+.markdown { width:444px; flex-shrink:0; font-size:20px; line-height:28px; color:#00ff00; overflow-wrap:anywhere; }
 .copy { height:34px; }
 .words { font-size:21px; line-height:32px; color:#00ff00; white-space:pre; }
 .center { align-items:center; justify-content:center; gap:8px; }

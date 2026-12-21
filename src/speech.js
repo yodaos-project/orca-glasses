@@ -1,9 +1,9 @@
 import { draftText } from './sessions.js'
 
 // Ink 0.22 owns the microphone stream for SpeechRecognition. Call start()
-// synchronously from the wearer's key event. Only a completed run yields text.
+// synchronously from a key or wake event. Only a completed run yields text.
 export function dictate(onState, onFinish) {
-  let recognition, timer, final = '', active = true, finishing = false
+  let recognition, timer, expires, final = '', active = true, finishing = false
   function cleanup() {
     active = false
     if (timer != null) clearTimeout(timer)
@@ -28,12 +28,14 @@ export function dictate(onState, onFinish) {
   }
   function deadline(ms) {
     if (timer != null) clearTimeout(timer)
+    expires = performance.now() + ms
     timer = setTimeout(() => finish('Dictation timed out'), ms)
   }
   const controls = {
     cancel: cleanup,
     stop() {
       if (!active || finishing) return
+      if (performance.now() >= expires) return finish('Dictation timed out')
       finishing = true
       onState('Finishing dictation', 'ending')
       deadline(8000)
@@ -66,6 +68,8 @@ export function dictate(onState, onFinish) {
     }
     recognition.onend = () => {
       if (!active) return
+      // A delayed timer may still be queued behind the host's final event.
+      if (performance.now() >= expires) return finish('Dictation timed out')
       const text = draftText(final)
       if (text) finish(null, text)
       else finish('No transcript available')

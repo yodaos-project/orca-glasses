@@ -1,6 +1,6 @@
 # Orca Glasses
 
-Read an Orca chat on **Rokid Glasses**. Dictate a reply in Mandarin, check the text and tap to send.
+Read an Orca chat on **Rokid Glasses**. Say **“乐奇”**, wait for **Listening** and speak a reply in Mandarin. The glasses send the text when you finish.
 
 An independent, experimental AIUI client for the 480 × 352 monochrome HUD. The interface is in English. Bot names, chat titles and messages stay in their original language.
 
@@ -8,12 +8,12 @@ An independent, experimental AIUI client for the 480 × 352 monochrome HUD. The 
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screens/voice.png">
-    <img src="docs/screens/walkthrough.gif" width="480" alt="Animated Ink demo of pairing, bot selection, dictation, draft review and confirmation">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screens/wake.png">
+    <img src="docs/screens/walkthrough.gif" width="480" alt="Animated Ink demo of pairing, bot selection and a hands-free reply">
   </picture>
 </p>
 
-*Ink preview with an illustrated camera view, fictional chats and a simulated English draft. Live dictation is configured for Mandarin. [See the hardware tests](#hardware-results).*
+*Ink preview with an illustrated camera view, fictional chats and simulated speech. LAN pairing has run on RG. Wake-word delivery and live recognition still need a hardware test. [See the hardware results](#hardware-results).*
 
 ## Pair and navigate
 
@@ -45,25 +45,46 @@ Read the controls along the bottom edge. **One ring** means tap, **two rings** m
 - **Read a chat.** Start at the newest message. Move up for earlier pages and down for later ones. Tap the three dots and choose **Refresh** to check for a reply. In a read-only chat, tap to refresh directly.
 - **Go back.** Double tap to return to the chat list. During a pending read, going back disconnects. Hiding or closing the app ends the session.
 
-The reader shows user, assistant and system text. It marks images and shortened messages, skips tool activity and never marks a chat as read. Hosts without structured sessions offer list refresh only.
+The reader uses Ink’s native [Streamdown](https://open.rokid.com/aiui/components/basic-content/streamdown?lang=en-US&version=latest) component for user, assistant and system messages. It lays out each message as a single Markdown document. Pages overlap so you can read a line that falls across the screen edge.
 
-## Dictate a reply
+<p>
+  <a href="docs/screens/code.png"><img src="docs/screens/code.png" width="376" alt="An assistant message with bold text and a fenced code block"></a>
+  <a href="docs/screens/table.png"><img src="docs/screens/table.png" width="376" alt="An equipment checklist rendered as a two-column Markdown table"></a>
+</p>
 
-**Speak.** Open the chat menu and choose **Dictate**. Speak Mandarin when you see **Listening**. The nine animated dots show that dictation is active. They don’t measure audio levels. Tap the stop square to finish or double tap to cancel.
+Messages load on open or refresh. The reader skips attachments, image-only messages and tool activity. It flags shortened text and never marks a chat as read. Hosts without structured sessions offer list refresh only.
+
+## Reply by voice
+
+**Hands-free send.** Open a writable chat and check the chat and bot names at the top. When the microphone hint appears, say **“乐奇”**. Wait for **Listening**, then speak one message in Mandarin. The bot receives the final text **without a review step** and may act on it. Double tap while listening to cancel, or say **“取消”** on its own.
+
+<p>
+  <a href="docs/screens/wake.png"><img src="docs/screens/wake.png" width="376" alt="Listening in the Friday demo chat with a reminder that the message sends when you finish"></a>
+  <a href="docs/screens/reply.png"><img src="docs/screens/reply.png" width="376" alt="The refreshed conversation shows the latest assistant reply"></a>
+</p>
+
+Once the desktop accepts or queues a hands-free message, the app refreshes the chat once. You can speak again when the microphone hint returns. If the reply is still pending, use **Refresh**.
+
+**Prefer to review first?** Tap the three dots and choose **Dictate**. This also works when the host does not forward the [voice wakeup event](https://open.rokid.com/aiui/framework/open-agent-format/page/events?lang=en-US&version=latest). Tap to stop or double tap to cancel.
+
+<details>
+<summary>Review and send a manual draft</summary>
 
 <p>
   <a href="docs/screens/voice.png"><img src="docs/screens/voice.png" width="376" alt="Mandarin voice input with controls to stop or cancel"></a>
   <a href="docs/screens/review.png"><img src="docs/screens/review.png" width="376" alt="Unsent transcript with chat and bot names visible"></a>
 </p>
 
-**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Double tap to discard it, or tap and choose **Dictate again** to start over.
+**Review.** Check the chat on the left and the bot on the right. Read every page of the draft. Drafts show the exact text, including Markdown punctuation. Double tap to discard it, or tap and choose **Dictate again** to start over.
 
 **Send.** Tap on the last page. The menu opens on **Review draft**. Move down to **Send message** and tap to send. A real bot may act on the message. After the receipt appears, tap to refresh.
 
 <p>
+  <a href="docs/screens/review-end.png"><img src="docs/screens/review-end.png" width="376" alt="Final page of a manual draft"></a>
   <a href="docs/screens/confirm.png"><img src="docs/screens/confirm.png" width="376" alt="Send message selected below Review draft"></a>
-  <a href="docs/screens/reply.png"><img src="docs/screens/reply.png" width="376" alt="The refreshed conversation shows the latest assistant reply"></a>
 </p>
+
+</details>
 
 An accepted or queued message may still be waiting for a reply. If delivery is uncertain or the host only reports a record, **check the desktop before sending anything else**. The client never resends automatically.
 
@@ -96,11 +117,10 @@ An accepted or queued message may still be waiting for a reply. If delivery is u
 
 <p>
   <a href="docs/screens/actions.png"><img src="docs/screens/actions.png" width="376" alt="Dictate selected below Refresh"></a>
-  <a href="docs/screens/review-end.png"><img src="docs/screens/review-end.png" width="376" alt="Last page of the transcript with a prompt to continue"></a>
 </p>
 
 <p>
-  <a href="docs/screens/sending.png"><img src="docs/screens/sending.png" width="376" alt="Waiting for the host after a confirmed send"></a>
+  <a href="docs/screens/sending.png"><img src="docs/screens/sending.png" width="376" alt="Waiting for the desktop to acknowledge the message"></a>
   <a href="docs/screens/receipt.png"><img src="docs/screens/receipt.png" width="376" alt="Host acceptance with a prompt to refresh the conversation"></a>
 </p>
 
@@ -125,7 +145,7 @@ npm ci --no-audit --no-fund
 npm test
 ```
 
-Expect **80 passed, 0 failed**. The suite covers motion gating, preview cleanup, wide scans, camera recovery, pairing errors, encryption, navigation, paging, speech errors, draft cleanup and duplicate prevention.
+Expect **101 passed, 0 failed**. The suite covers motion gating, preview cleanup, camera recovery, pairing, encryption, Markdown paging, wake-word handling, cancellation, speech errors, draft cleanup and duplicate prevention.
 
 ## Build the AIX package
 
@@ -141,7 +161,7 @@ npm run verify
 aix list dist/orca-glasses.aix
 ```
 
-Look for `0 diagnostic(s)`, `Packed setup passed` and six archive entries. The [packed test](test/packed.js) checks the built page against an encrypted fixture with one synthetic write and a fixed reply. For a build alone, `npm run build` creates `dist/orca-glasses.aix` and `dist/orca-glasses.ink`.
+Look for `0 diagnostic(s)`, `Packed setup passed` and six archive entries. The [packed test](test/packed.js) checks hands-free and reviewed replies in separate encrypted fixtures. Each accepts one synthetic text message and returns a fixed reply. For a build alone, `npm run build` creates `dist/orca-glasses.aix` and `dist/orca-glasses.ink`.
 
 To regenerate the gallery, put the desktop `ink-open` binary on your `PATH` or set `INK_OPEN` to its path. Run `npm run screenshots` for stills or `npm run motion` for the [animated walkthrough](docs/screens/walkthrough.gif) and `dist/orca-glasses.mp4`. Motion capture also requires FFmpeg with libx264. Both use [fictional events](scripts/screenshots.mjs) and Ink’s headless renderer. The [replay](scripts/motion.mjs) slows the animation clock for capture and restores playback speed during encoding.
 
@@ -155,11 +175,11 @@ The app targets an interactive AIUI host running Ink `>=0.22.0-rc.20261215205547
 | --- | --- |
 | `CAMERA` | Show a live viewfinder and sample frames for QR detection. An explicit **Wide** tap stops that track and requests one image in memory. No image is saved or uploaded. |
 | `INTERNET` | Connect directly to the desktop. The host’s speech service may also use the network. |
-| `RECORD_AUDIO` | Let Ink capture speech when you choose voice reply or re-record. The recognition provider may process audio remotely. |
+| `RECORD_AUDIO` | Start one recognition session on a spoken “乐奇” wakeup in a writable chat or when you choose manual dictation. The system detects the wake word. The recognition provider may process audio remotely. |
 
 During scanning, the [motion check](src/scanner.js) uses the glasses’ gyroscope to pause decoding as you turn. It keeps no motion history and stops when scanning ends. Missing or stale readings fall back to timed scanning.
 
-Keep invitations, conversations and raw logs out of issue reports. The app keeps credentials, drafts and history in memory. It cancels recognition when hidden. JavaScript cannot guarantee immediate erasure of every copy. Confirmed text can remain on the desktop and with the bot’s provider.
+Keep invitations, conversations and raw logs out of issue reports. The app keeps credentials, drafts and history in memory. It cancels recognition when hidden. JavaScript cannot guarantee immediate erasure of every copy. Sent text can remain on the desktop and with the bot’s provider.
 
 **Disconnecting leaves the desktop pairing in place.** In **Settings → Mobile**, match the device name and pairing time, then revoke just that record.
 
@@ -167,10 +187,10 @@ Keep invitations, conversations and raw logs out of issue reports. The app keeps
 
 The HUD adapts [Orca Mobile’s type and spacing](https://github.com/stablyai/orca/tree/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/mobile/src/ui/theme) to a single green channel. Initials stand in for bot avatars. [Short transitions](https://github.com/stablyai/orca/blob/be7fd3666532d39bb58b0dc59d0b5c0dd1e39e1e/mobile/src/ui/motion/motion-tokens.ts) move the selection while message text stays still.
 
-- [The page](src/page.js) handles the foreground session and [Ink layout](app/pages/home.ink). [The reader](src/reader.js) keeps each [speech draft](src/speech.js) tied to one bot, chat and history checkpoint.
+- [The page](src/page.js) handles the foreground session and [Ink layout](app/pages/home.ink). [The reader](src/reader.js) binds each [speech session](src/speech.js) to one bot, chat and history checkpoint. Touch wakeups never start a hands-free send.
 - The native video preview runs separately from detection. When available, a 20 Hz gyroscope checks for 200 ms of steady aim. Automatic scans start at least 650 ms apart, with one decode at a time. The canvas fallback can draw new frames during a slow decode. **Wide** uses the separate AIUI camera context because [Ink 0.22’s Android video track](https://github.com/jsar-project/ink/blob/3a8471a88bf3247e26af78e5c40fa5c30269aa90/android/ink/src/main/java/com/rokid/jsui/ink/impl/DefaultMediaCapability.kt#L452-L495) forwards only the quality setting for track photos.
 - [The protocol adapter](src/protocol.js) pins the desktop key from the Mobile invitation. It requires secure randomness and E2EE v2 over WebSocket. [The client](src/client.js) negotiates capabilities, reads status and lists bots. Browsing uses `bots.chatTree` and `agentSession.history`.
-- [A confirmed send](src/sessions.js) uses `agentSession.send` with one operation ID, payload fingerprint and runtime fence. After an ambiguous response, a supporting host can receive one `agentSession.sendRecorded` query for that ID. The app never creates a chat, approves requests or drives a terminal.
+- [Each text reply](src/sessions.js) uses `agentSession.send` with one operation ID, payload fingerprint and runtime fence. After an ambiguous response, a supporting host can receive one `agentSession.sendRecorded` query for that ID. The app never creates a chat, approves requests or drives a terminal.
 
 ## Hardware results
 
@@ -197,7 +217,7 @@ The SIM mark identifies the isolated test. The white hint below the HUD belongs 
 
 </details>
 
-The standalone debug page lacked camera permission. The installed AIX could use the camera. The [packed test](test/packed.js) checked preview cleanup and all five steps offline. Preview frame rate, the cause of the earlier USB disconnect, live dictation, real desktop chat reads and writes, WSS and the full gesture set remain unverified.
+The standalone debug page lacked camera permission. The installed AIX could use the camera. The [packed test](test/packed.js) checked preview cleanup and all five steps offline. Desktop Ink rendered Markdown across pages and ran a synthetic wakeup, cancellation, text send and refresh. RG Markdown layout, wake-word delivery, live dictation, real desktop chat reads and writes, preview frame rate, the cause of the earlier USB disconnect, WSS and the full gesture set remain unverified.
 
 The [isolated RG test](evidence/phase2/README.md#repeat-the-isolated-rg-test) uses fictional data. The separate [pairing procedure](evidence/USB.md) creates and revokes a real Mobile pairing. Both require an authorized idle device.
 

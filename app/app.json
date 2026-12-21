@@ -1,6 +1,6 @@
 {
   "name": "Orca Glasses",
-  "description": "Read bot chats, dictate replies and review before sending.",
+  "description": "Read bot chats and send text replies by voice with the Rokid wake word.",
   "pages": [
     "pages/home"
   ],
