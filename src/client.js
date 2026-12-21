@@ -48,7 +48,7 @@ export function readListing({ botsEnabled, bots, needsYou }) {
 }
 
 // One request at a time. Only objects returned by this connection can select a
-// destination. A confirmed send consumes the current history checkpoint once.
+// destination. Each send consumes the current history checkpoint once.
 export function connect(input, notify) {
   let offer = parseOffer(input)
   const rejection = offer ? null : offerError(input)

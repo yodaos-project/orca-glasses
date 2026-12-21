@@ -81,17 +81,23 @@ export function createReader(page) {
   const botName = destination(page.snapshot.listing.rows, page.index, 8)
   let active = true, mode, choices, selection, chats, chatIndex = 0, chat, checkpoint
   let cursors = [], pending, message, sheets, sheet, voice, draft
+  let handsFreeSend = false, refreshTimer = null
+  let messagePage = 0, layoutTimer = null
   const target = () => destination(chats, chatIndex, 8.5)
   const current = () => active && page.visible && page.client === client
 
   function cancelVoice() {
     const previous = voice
     voice = draft = null
+    handsFreeSend = false
+    if (refreshTimer != null) clearTimeout(refreshTimer)
+    refreshTimer = null
     previous?.capture?.cancel()
   }
 
   function close() {
     active = false
+    cancelLayout()
     cancelVoice()
     sheets = checkpoint = chats = chat = choices = pending = null
   }
@@ -104,10 +110,12 @@ export function createReader(page) {
   }
 
   function show(view) {
+    cancelLayout()
     page.setData({
       label: botName, title: chat ? target() : 'Chats', header: chat ? 'chat' : 'chats', badge: 'bot',
       glyph: 'chat', effect: 'still', subtitle: '', tip: '', notice: '', caption: '', shortcut: '',
-      rows: [], lines: [], showingList: false, showingText: false, back: 'back',
+      rows: [], lines: [], markdown: '', messageTop: 0, progress: 0,
+      showingList: false, showingText: false, back: 'back', wakeReady: false,
       ...view
     })
   }
@@ -162,12 +170,43 @@ export function createReader(page) {
     show({ notice: chat ? 'Messages unavailable' : 'Chats unavailable', subtitle: 'Check this chat on your desktop.', glyph: 'alert', action: 'refresh', caption: 'Retry' })
   }
 
-  function drawText(role, label, action, back = 'back') {
-    show({
-      showingText: true, role, subtitle: label, tip: sheets.length > 1 ? position(sheet, sheets.length) : '',
-      progress: sheets.length > 1 ? Math.round(100 * (sheet + 1) / sheets.length) : 0,
-      lines: sheets[sheet], action, back
+  function cancelLayout() {
+    if (layoutTimer != null) clearTimeout(layoutTimer)
+    layoutTimer = null
+  }
+
+  // Keep a single native Markdown document. Cut the viewport, never the
+  // source: a table, code fence or emphasis span may cross a page boundary.
+  function scrollMessage(delta) {
+    const box = page.querySelector?.('#message-scroll')
+    const height = box?.clientHeight, extent = box?.scrollHeight
+    if (!(height > 0) || !Number.isFinite(extent) || extent < height) return null
+    const bottom = extent - height
+    // Overlap by at least one line so a clipped line is readable on either side.
+    const stride = Math.max(1, height - 42)
+    const count = 1 + Math.ceil(bottom / stride)
+    const here = within(messagePage, count)
+    messagePage = within(here + delta, count)
+    if (delta && here === messagePage) return false
+    // Balance the overlap rather than adding an almost identical final page.
+    const messageTop = count > 1 ? bottom * messagePage / (count - 1) : 0
+    page.setData({
+      messageTop,
+      tip: count > 1 ? position(messagePage, count) : '',
+      progress: count > 1 ? Math.round(100 * (messagePage + 1) / count) : 0
     })
+    return true
+  }
+
+  function afterLayout(attempt = 0, delta = 0) {
+    // The scroll extent belongs to the previous frame during setData.
+    const id = setTimeout(() => {
+      if (layoutTimer !== id || !current() || mode !== 'history') return
+      layoutTimer = null
+      if (scrollMessage(0) == null && attempt < 3) afterLayout(attempt + 1, delta)
+      else if (delta) move(delta)
+    }, 48)
+    layoutTimer = id
   }
 
   function drawMessage() {
@@ -179,21 +218,26 @@ export function createReader(page) {
     if (cursors.length) labels.push('Earlier')
     else if (messages.length && message === messages.length - 1) labels.push('Latest')
     if (!checkpoint.fence) labels.push('Read-only')
-    drawText(role, labels.join(' · '), checkpoint.fence ? 'more' : 'refresh')
+    show({
+      wakeReady: !!chat?.writable && !!checkpoint.fence,
+      showingText: true, role, subtitle: labels.join(' · '), action: checkpoint.fence ? 'more' : 'refresh',
+      markdown: messages[message]?.text || (checkpoint.older ? 'No text here. Swipe up for older messages.' : 'No messages yet.')
+    })
+    if (page.querySelector) afterLayout()
   }
 
   function selectMessage(index, lastSheet = false) {
     message = index
-    const item = checkpoint.messages[index]
-    sheets = pagesOf(item?.text || (checkpoint.older ? 'No text here. Swipe up for older messages.' : 'No messages yet.'))
-    sheet = lastSheet ? sheets.length - 1 : 0
+    messagePage = lastSheet ? Infinity : 0
     drawMessage()
   }
 
   function move(delta) {
-    if (sheet + delta >= 0 && sheet + delta < sheets.length) {
-      sheet += delta
-      return drawMessage()
+    const scrolled = scrollMessage(delta)
+    if (scrolled) return
+    if (scrolled == null && layoutTimer != null) {
+      cancelLayout()
+      return afterLayout(0, delta)
     }
     const next = message + delta
     if (next >= 0 && next < checkpoint.messages.length) return selectMessage(next, delta < 0)
@@ -210,7 +254,15 @@ export function createReader(page) {
     ])
   }
 
-  function record() {
+  function wake(event) {
+    if (!current() || !chat?.writable || !checkpoint?.fence || !['history', 'wakeError'].includes(mode)) return
+    // Start inside the host interaction. No background wake-word detector,
+    // deferred recording, or routing to a previously selected chat.
+    event.preventDefault()
+    record(true)
+  }
+
+  function record(handsFree = false) {
     if (!current() || !checkpoint?.fence) return
     cancelVoice()
     choices = pending = sheets = null
@@ -221,14 +273,26 @@ export function createReader(page) {
     function state(text, phase) {
       if (!valid()) return
       const ending = phase === 'ending'
-      show({ notice: text, subtitle: phase === 'listening' ? 'Mandarin' : '',
+      show({ notice: text, subtitle: handsFree ? 'Sends when you finish' : phase === 'listening' ? 'Mandarin' : '',
         glyph: phase === 'listening' ? 'mic' : 'spinner', effect: phase === 'listening' ? 'listen' : 'busy',
-        action: ending ? '' : 'stop', caption: ending ? '' : 'Stop', back: 'close' })
+        action: ending ? '' : handsFree ? 'send' : 'stop', caption: ending ? '' : handsFree ? 'Send' : 'Stop', back: 'close' })
     }
     state('Starting dictation', 'opening')
     run.capture = dictate(state, (error, text) => {
       if (!valid()) return
       voice = null
+      if (handsFree) {
+        if (error) {
+          mode = 'wakeError'
+          show({ notice: error, glyph: 'alert', subtitle: 'Not sent', wakeReady: true, action: '' })
+          return
+        }
+        // Match whole cancellation utterances only. Never splice words out
+        // of the message or send a wake-word echo or punctuation on its own.
+        const command = text.replace(/[\s\p{P}]/gu, '')
+        if (!command || /^(?:乐奇|取消|取消发送|不要发送|别发了)$/.test(command)) return discard()
+        return send(text, true)
+      }
       if (error) {
         mode = 'voiceError'
         show({ notice: error, glyph: 'alert', subtitle: 'Not sent', action: 'mic', caption: 'Try again' })
@@ -243,12 +307,32 @@ export function createReader(page) {
 
   function review() {
     mode = 'review'
-    drawText('pencil', 'Draft · Not sent', sheet + 1 === sheets.length ? 'next' : 'more', 'close')
+    // A reviewed draft must show exactly what will be sent, including markup.
+    show({
+      showingText: true, role: 'pencil', subtitle: 'Draft · Not sent', back: 'close',
+      tip: sheets.length > 1 ? position(sheet, sheets.length) : '',
+      progress: sheets.length > 1 ? Math.round(100 * (sheet + 1) / sheets.length) : 0,
+      lines: sheets[sheet], action: sheet + 1 === sheets.length ? 'next' : 'more'
+    })
   }
 
   function discard() {
     cancelVoice()
-    selectMessage(message)
+    sheets = null
+    drawMessage()
+  }
+
+  function send(text, handsFree) {
+    const bound = checkpoint
+    mode = 'sending'
+    handsFreeSend = handsFree
+    checkpoint = draft = choices = sheets = pending = null
+    show({ notice: 'Sending', glyph: 'send', effect: 'flight', action: '', back: '' })
+    if (!client.send(bound, text)) {
+      handsFreeSend = false
+      mode = 'receipt'
+      show({ notice: 'Message not sent', glyph: 'alert', action: 'refresh' })
+    }
   }
 
   function confirm() {
@@ -258,13 +342,7 @@ export function createReader(page) {
       { name: 'Send message', icon: 'send', run() {
         if (!current() || mode !== 'menu' || !reviewed || reviewed !== draft ||
             reviewed.chat !== chat || reviewed.checkpoint !== checkpoint || sheet + 1 !== sheets.length) return
-        mode = 'sending'
-        draft = choices = sheets = pending = null
-        show({ notice: 'Sending', glyph: 'send', effect: 'flight', action: '', back: '' })
-        if (!client.send(checkpoint, reviewed.text)) {
-          mode = 'receipt'
-          show({ notice: 'Message not sent', glyph: 'alert', action: 'refresh' })
-        }
+        send(reviewed.text, false)
       } },
       { name: 'Dictate again', icon: 'mic', run: record },
       { name: 'Discard draft', icon: 'trash', run: discard }
@@ -291,7 +369,7 @@ export function createReader(page) {
       checkpoint = event.history
       selectMessage(edge === 'newer' ? 0 : Math.max(0, checkpoint.messages.length - 1), edge === 'older')
     }
-    if (event.state === 'delivery') {
+    if (event.state === 'delivery' && mode === 'sending') {
       mode = 'receipt'
       checkpoint = null
       const accepted = event.result === 'accepted'
@@ -299,6 +377,15 @@ export function createReader(page) {
       show({ notice: receipts[event.result], action: 'refresh', effect: accepted ? 'success' : 'still',
         subtitle: uncertain ? 'Check Orca on desktop. Do not resend.' : '',
         glyph: accepted ? 'check' : event.result === 'queued' ? 'wait' : 'alert' })
+      // Re-arm only after a new tail read for the same conversation.
+      if (handsFreeSend && (accepted || event.result === 'queued')) {
+        const sentTo = chat
+        const id = setTimeout(() => {
+          if (refreshTimer === id && current() && chat === sentTo && mode === 'receipt') loadHistory()
+        }, 1200)
+        refreshTimer = id
+      }
+      handsFreeSend = false
     }
   }
 
@@ -307,7 +394,7 @@ export function createReader(page) {
     if (mode === 'sending') return
     if (mode === 'menu' && draft) return review()
     if (mode === 'menu' && checkpoint) return drawMessage()
-    if (['voice', 'review', 'voiceError'].includes(mode)) return discard()
+    if (['voice', 'review', 'voiceError', 'wakeError'].includes(mode)) return discard()
     if (chat) return drawChats()
     backToBots()
   }
@@ -341,5 +428,5 @@ export function createReader(page) {
     if (mode === 'receipt') return loadHistory()
     if (mode === 'unavailable') chat ? loadHistory() : loadChats()
   }
-  return { open: loadChats, key, update, close }
+  return { open: loadChats, key, wake, update, close }
 }

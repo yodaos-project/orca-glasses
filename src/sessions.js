@@ -6,7 +6,7 @@ import {
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{8,128}$/.test(id) &&
   !/^(term_|structworker_|bot-group-)/.test(id)
 const sequence = n => Number.isSafeInteger(n) && n >= 0
-const hidden = /[\x00-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g
+const hidden = /[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g
 const clean = text => text.replace(/\r\n?/g, '\n').replace(hidden, ' ')
 export const titleOf = text => Array.from(clean(text).replace(/\s+/g, ' ').trim()).slice(0, 80).join('')
 
@@ -40,11 +40,11 @@ function message(item) {
   const parts = []
   for (const block of body.blocks) {
     if (block?.type === 'text' && typeof block.text === 'string') parts.push(clean(block.text))
-    if (block?.type === 'image-ref') parts.push('[Image]')
   }
+  if (!parts.some(part => part.trim())) return []
   if (item.shortened) parts.push('[Shortened. Open on desktop for the full message.]')
-  const text = parts.join('\n').trim()
-  return text ? [{ role: body.role, text }] : []
+  // Keep indentation, trailing spaces and empty lines for Streamdown.
+  return [{ role: body.role, text: parts.join('\n') }]
 }
 
 export function readHistory(result, chat, cursor) {
@@ -77,7 +77,7 @@ export function readHistory(result, chat, cursor) {
 export function draftText(value) {
   if (typeof value !== 'string' || value.length > 2048) return ''
   const text = value.trim()
-  return text === clean(text) && !/[\ud800-\udfff]/u.test(text) ? text : ''
+  return text === clean(text) && !/[\t\ud800-\udfff]/u.test(text) ? text : ''
 }
 
 function uuid() {

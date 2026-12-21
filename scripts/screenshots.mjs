@@ -7,11 +7,11 @@ import { SyntheticSpeech } from '../test/synthetic.js'
 
 // The gallery uses an English fixture at the recognition boundary. The
 // recognizer in the actual app stays on Mandarin and never translates speech.
-const previous = 'Friday’s demo starts at 10. First, show how to pair the glasses and open a chat.\n' +
-  'Next, dictate and review a reply. Save the last five minutes for questions from the audience.'
+const previous = '## Run of show\n\n**10:00** Pair the glasses. Open `Atlas` and send a hands-free reply in Mandarin.\n\n' +
+  '> Keep the demo under ten minutes.\n\n- Check the battery and display.\n- Open a chat and try dictation.\n- Leave five minutes for questions.'
 const spoken = 'Turn the demo plan into a checklist. Start with a rehearsal at nine and pack a spare charger. ' +
   'Include a backup plan in case the connection drops. Leave five minutes for questions at the end.'
-const answer = '1. Rehearse at 9.\n2. Pack a spare charger.\n3. Keep an offline demo ready.\n4. Save five minutes for questions.'
+const answer = '**Demo checklist**\n\n1. Rehearse at 9.\n2. Pack a spare charger.\n3. Keep an offline demo ready.\n4. Save five minutes for questions.'
 
 // Illustrate the viewfinder with the static scan icon. No camera image,
 // readable QR or invitation is ever used in the gallery or replay.
@@ -30,10 +30,15 @@ function press(...keys) {
   for (const code of keys) page.onKeyUp({ code, preventDefault() {} })
 }
 
+let recognition
 globalThis.SpeechRecognition = class extends SyntheticSpeech {
   transcript = spoken
+  start() { recognition = this; super.start() }
 }
 page.setData = patch => Object.assign(page.data, patch)
+// The Node fixture drives keys before Ink renders each display state.
+// These extents are from the green 480 × 352 Ink view of the demo above.
+page.querySelector = () => ({ clientHeight: 182, scrollHeight: page.data.markdown === previous ? 288 : 182 })
 page.onLoad()
 page.onShow()
 capture('pair')
@@ -76,6 +81,8 @@ const chats = [
   { name: 'Travel plans', closed: true }
 ]
 const messages = [
+  { role: 'assistant', text: '**Equipment check**\n\n| Item | Status |\n|:---|:---|\n| Glasses | Charged |\n| Display | Ready |' },
+  { role: 'assistant', text: 'Use this **local** build for the demo.\n\n```sh\nnpm ci\nnpm run verify\n```' },
   { role: 'user', text: 'What’s on the agenda for Friday?' },
   { role: 'assistant', text: previous }
 ]
@@ -112,14 +119,18 @@ capture('refresh')
 press(down, enter)
 capture('chats')
 press(enter)
+await new Promise(resolve => setTimeout(resolve, 80))
 capture('history')
 press(down)
 capture('continued')
 assert.equal(page.data.tip, '2/2')
 press(up, up)
 capture('user')
-press(down, enter)
-capture('options', true)
+press(up)
+capture('code')
+press(up)
+capture('table')
+press(down, down, down, enter)
 press(down)
 capture('actions')
 press(enter)
@@ -130,11 +141,14 @@ press(down)
 capture('review-end')
 assert.equal(page.data.tip, '2/2')
 press(enter)
-capture('safe', true)
 press(down)
 capture('confirm')
 assert.equal(writes, 0)
-press(enter)
+press(back, back)
+assert.ok(page.data.wakeReady)
+page.onVoiceWakeup({ keyword: '乐奇', preventDefault() {} })
+capture('wake')
+recognition.finish()
 assert.equal(writes, 1)
 capture('sending')
 update({ state: 'delivery', result: 'accepted' })

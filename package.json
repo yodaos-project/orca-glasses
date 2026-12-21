@@ -1,7 +1,7 @@
 {
   "name": "orca-glasses",
   "version": "0.2.0",
-  "description": "A foreground AIUI client for Orca Bot chats and reviewed voice replies on Rokid Glasses",
+  "description": "A foreground AIUI client for Orca Bot chats and hands-free text replies on Rokid Glasses",
   "license": "MIT",
   "private": true,
   "type": "module",
